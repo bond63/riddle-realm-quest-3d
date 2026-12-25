@@ -358,6 +358,10 @@
             font-weight: 700;
             flex-shrink: 0;
         }
+        /* Once answered, fold away the hint box and unused choices so the reward fits on a phone */
+        #challenge-card.is-answered .q-opt.is-dim,
+        #challenge-card.is-answered #clue-panel,
+        #challenge-card.is-answered #use-spyglass-btn { display: none; }
         .q-feedback {
             border-radius: 18px;
             padding: 12px 14px;
@@ -836,7 +840,7 @@
             </div>
 
             <!-- Clue Lock Section -->
-            <div class="gp-section !bg-indigo-950/60 !border-indigo-400/40 space-y-2">
+            <div id="clue-panel" class="gp-section !bg-indigo-950/60 !border-indigo-400/40 space-y-2">
                 <div id="clue-locked-view" class="flex flex-wrap items-center justify-between gap-2">
                     <span class="text-xs font-bold text-indigo-200">Need a hint? Solve a quick warm-up lock!</span>
                     <button type="button" onclick="openClueLock()" class="gchip !border-indigo-400 !text-indigo-100">🔐 Earn Clue</button>
@@ -859,6 +863,7 @@
                 </button>
                 <div class="flex flex-wrap gap-2 ml-auto">
                     <button type="button" id="challenge-alt-reward-btn" onclick="claimRopeBridgeShortcut()" class="hidden gbtn gbtn-gold !py-2 !px-4 text-xs sm:text-sm">🌉 Cross Bridge (+2 Stones)</button>
+                    <button type="button" id="challenge-skip-dash-btn" onclick="closeChallengeAndContinue(true)" class="hidden gchip">Skip dash</button>
                     <button type="button" id="challenge-continue-btn" onclick="closeChallengeAndContinue()" class="hidden gbtn gbtn-green !py-2 !px-5 text-sm">Continue Trail →</button>
                 </div>
             </div>
@@ -898,7 +903,7 @@
             <p id="gem-run-offer-sub" class="text-sm text-emerald-200 font-bold">You earned a Trail Run Ticket!</p>
             <div class="gp-section text-xs text-slate-200 space-y-1">
                 <div>Tickets Available: <strong id="gem-run-ticket-count" class="text-amber-300 text-sm">1</strong> (never expire!)</div>
-                <div>Tap/Space to <strong>Jump</strong> · Hold in mid-air to <strong>Glide</strong> · Bounce off 🍄 Mushrooms for ⭐ Stars!</div>
+                <div>Tap/Space to <strong>Jump</strong> · Hold in mid-air to <strong>Glide</strong> · Hop the logs · Chain gems for a bigger score · Bounce off 🍄 for ⭐ Stars!</div>
             </div>
             <div class="space-y-2">
                 <button type="button" onclick="startGemRunFromOffer()" class="gbtn gbtn-gold w-full text-base">🏃 Start 35s Gem Run!</button>
@@ -923,8 +928,9 @@
         <div id="gem-run-results" class="hidden fixed inset-0 z-20 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
             <div class="gp-modal max-w-md w-full p-6 text-center space-y-4">
                 <div class="text-5xl">🏕️🎉</div>
-                <h3 class="font-display text-2xl font-bold text-amber-300">Gem Run Complete!</h3>
+                <h3 id="gem-run-title" class="font-display text-2xl font-bold text-amber-300">Gem Run Complete!</h3>
                 <p id="gem-run-haul-text" class="text-base font-bold text-white">You collected gems and stars!</p>
+                <p id="gem-run-score-text" class="text-sm font-bold text-amber-200"></p>
                 <div id="gem-run-star-prize" class="hidden gp-section !border-amber-400/60"></div>
                 <button type="button" onclick="closeGemRunResults()" class="gbtn gbtn-green w-full text-base">Back to the 3D Trail →</button>
             </div>

@@ -349,7 +349,7 @@ function playSoftNoiseBurst(delay = 0, duration = 0.06, centerFreq = 560, volume
     src.start(now, Math.random() * 2.5, duration + 0.02);
 }
 
-function playSfx(kind) {
+function playSfx(kind, step) {
     if (!window.soundEnabled || window.masterVolume <= 0) return;
     ensureAudioContext();
     if (!audioCtx) return;
@@ -358,6 +358,11 @@ function playSfx(kind) {
         // Organic trail footstep (soft dirt crunch + low wooden tap, zero melodic beep!)
         playSoftNoiseBurst(0, 0.055, 540, 0.11);
         playWoodClack(0.004, 175, 0.085);
+    } else if (kind === 'combo') {
+        // Gem chain: every gem in a row climbs one note up a happy pentatonic scale
+        const scale = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
+        const n = scale[Math.min(scale.length - 1, Math.max(0, step || 0))];
+        playWarmFeltNote(523.25 * Math.pow(2, n / 12), 0.32, 0.12, 0, sfxBusGain);
     } else if (kind === 'click') {
         playWoodClack(0, 500, 0.065);
     } else if (kind === 'dice') {

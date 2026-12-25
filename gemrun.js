@@ -16,6 +16,19 @@
 
     const COURSE_DURATION_SEC = 35;
     const BASE_SPEED = 290;
+    const DASH_DURATION_SEC = 11;       // Quick Trail Dash played after a correct answer
+    const SPEED_RAMP = 0.22;            // Runs finish 22% faster than they start
+    const COMBO_WINDOW_SEC = 1.7;       // Time allowed between gems to keep a chain alive
+    const BEST_KEY = "riddle_realm_gemrun_best_v1";
+
+    // One look per kind of realm, so runs match the 3D world the explorer is in
+    const RUN_SKINS = {
+        valley: { sky: ["#1d4ed8", "#38bdf8", "#fef3c7"], peak: "#475569", cap: "#f8fafc", hill: "#2d6a4f", tree: "#1b4332", turf: "#4d9c3f", path: "#c9a56b", deep: "#36782c", tuft: "#74c655" },
+        gorge:  { sky: ["#b45309", "#fb923c", "#fef3c7"], peak: "#9a3412", cap: "#fdba74", hill: "#b4532a", tree: "#7c2d12", turf: "#d08a45", path: "#f0c98b", deep: "#a65a2a", tuft: "#a3a847" },
+        coast:  { sky: ["#0369a1", "#22d3ee", "#ecfeff"], peak: "#64748b", cap: "#f1f5f9", hill: "#0e7490", tree: "#155e75", turf: "#e7cf98", path: "#f7e7c1", deep: "#d3b377", tuft: "#5bb98c" }
+    };
+    let skin = RUN_SKINS.valley;
+    let isDash = false;
 
     const PAWN_HEX = {
         emerald: "#10b981",
@@ -82,12 +95,42 @@
         bridges: [],
         particles: [],
         popups: [],
-        clouds: []
+        clouds: [],
+        logs: [],
+        combo: 0,
+        comboTimer: 0,
+        bestCombo: 0,
+        score: 0
     };
 
-    function safeSfx(kind) {
+    function comboMultiplier() {
+        return runState.combo >= 12 ? 4 : (runState.combo >= 7 ? 3 : (runState.combo >= 3 ? 2 : 1));
+    }
+
+    function loadBestScore(key) {
+        try { return Number((JSON.parse(localStorage.getItem(BEST_KEY)) || {})[key]) || 0; } catch (e) { return 0; }
+    }
+
+    function saveBestScore(key, score) {
         try {
-            if (typeof window.playSfx === "function") window.playSfx(kind);
+            const all = JSON.parse(localStorage.getItem(BEST_KEY)) || {};
+            all[key] = score;
+            localStorage.setItem(BEST_KEY, JSON.stringify(all));
+        } catch (e) {}
+    }
+
+    function shuffled(list) {
+        const a = list.slice();
+        for (let i = a.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            const t = a[i]; a[i] = a[j]; a[j] = t;
+        }
+        return a;
+    }
+
+    function safeSfx(kind, step) {
+        try {
+            if (typeof window.playSfx === "function") window.playSfx(kind, step);
         } catch (e) {}
     }
 
@@ -166,7 +209,16 @@
         activePlayerRef.runTickets = Math.max(0, (activePlayerRef.runTickets || 1) - 1);
         if (typeof window.updateAllHUD === "function") window.updateAllHUD();
         if (typeof window.saveExpeditionToLocal === "function") window.saveExpeditionToLocal();
+        isDash = false;
         launchGemRunSession(activePlayerRef);
+    }
+
+    // Short run played straight after a correct answer. Costs no ticket.
+    function startTrailDash(player, onDone) {
+        activePlayerRef = player;
+        onFinishCallback = typeof onDone === "function" ? onDone : null;
+        isDash = true;
+        launchGemRunSession(player);
     }
 
     /* ------------------------------------------------------------------------
@@ -174,10 +226,15 @@
        ------------------------------------------------------------------------ */
     function buildValleyCourse() {
         runState.scrollX = 0;
-        runState.finishX = BASE_SPEED * COURSE_DURATION_SEC;
+        runState.finishX = BASE_SPEED * (isDash ? DASH_DURATION_SEC : COURSE_DURATION_SEC);
         runState.gemsCollected = 0;
         runState.starsCollected = 0;
-        runState.totalStars = 3;
+        runState.totalStars = isDash ? 1 : 3;
+        runState.logs = [];
+        runState.combo = 0;
+        runState.comboTimer = 0;
+        runState.bestCombo = 0;
+        runState.score = 0;
         runState.slowTimer = 0;
         runState.finished = false;
         runState.finishCelebrationT = 0;
@@ -200,12 +257,13 @@
         }
 
         // Place 3 guaranteed Golden Stars along exciting high arcs (early, mid, late)
-        const starMilestones = [0.24, 0.54, 0.82];
+        const starMilestones = isDash ? [0.42] : [0.24, 0.54, 0.82];
         let nextStarIdx = 0;
 
         let cursorX = 520;
-        let segIndex = 0;
-        while (cursorX < runState.finishX - 650) {
+        let bag = [];
+        let lastPattern = -1;
+        while (cursorX < runState.finishX - (isDash ? 560 : 650)) {
             const progress = cursorX / runState.finishX;
             const wantStarHere = nextStarIdx < starMilestones.length && progress >= starMilestones[nextStarIdx];
 
@@ -213,20 +271,26 @@
                 // Bouncy Mushroom -> Sky Glide Ribbon + Golden Trail Star!
                 runState.mushrooms.push({ x: cursorX, bounceAnim: 0 });
                 for (let g = 0; g < 5; g++) {
-                    const t = g / 4;
-                    const arcH = 115 + Math.sin(t * Math.PI) * 95;
+                    const arcH = [150, 235, 258, 240, 212][g];
                     runState.gems.push({ x: cursorX + 75 + g * 58, h: arcH, collected: false, phase: g * 0.6 });
                 }
                 runState.stars.push({
-                    x: cursorX + 75 + 2 * 58,
-                    h: 242,
+                    // Past where a plain bounce lands: only a held glide (or a well-timed jump) gets here
+                    x: cursorX + 378,
+                    h: 176,
                     collected: false,
                     phase: nextStarIdx * 1.3
                 });
                 nextStarIdx++;
                 cursorX += 560;
             } else {
-                const pattern = segIndex % 4;
+                // Deal obstacles from a shuffled bag: every run is different, but still fair
+                if (bag.length === 0) {
+                    bag = shuffled([0, 1, 2, 3, 4, 5]);
+                    if (bag[bag.length - 1] === lastPattern) bag.reverse();
+                }
+                const pattern = bag.pop();
+                lastPattern = pattern;
                 if (pattern === 0) {
                     // Gentle Meadow Jump Arc (4 gems)
                     for (let g = 0; g < 4; g++) {
@@ -250,6 +314,21 @@
                         runState.gems.push({ x: cursorX + 95 + g * 62, h: 175 - g * 18, collected: false, phase: g * 0.4 });
                     }
                     cursorX += 520;
+                } else if (pattern === 4) {
+                    // Fallen Log Hop: leap the log to scoop the gems arched above it
+                    runState.logs.push({ x: cursorX + 100, hit: false });
+                    for (let g = 0; g < 3; g++) {
+                        runState.gems.push({ x: cursorX + 46 + g * 54, h: 92 + (g === 1 ? 44 : 0), collected: false, phase: g * 0.5 });
+                    }
+                    cursorX += 440;
+                } else if (pattern === 5) {
+                    // Double Log: two quick jumps in a row
+                    runState.logs.push({ x: cursorX + 80, hit: false });
+                    runState.logs.push({ x: cursorX + 390, hit: false });
+                    for (let g = 0; g < 4; g++) {
+                        runState.gems.push({ x: cursorX + 80 + g * 103, h: (g === 0 || g === 3) ? 128 : 40, collected: false, phase: g * 0.6 });
+                    }
+                    cursorX += 640;
                 } else {
                     // Cedar Creek Footbridge Sprint
                     runState.bridges.push({ x: cursorX, w: 250 });
@@ -259,7 +338,6 @@
                     cursorX += 480;
                 }
             }
-            segIndex++;
         }
 
         // Final celebratory 3-gem welcome line right before the Camp Finish Flag
@@ -388,6 +466,11 @@
         runState.runner.gliding = false;
         runState.runner.squash = 0;
 
+        const theme = (typeof window.getCurrentRealmTheme === "function") ? window.getCurrentRealmTheme() : null;
+        skin = RUN_SKINS[theme && theme.biome] || RUN_SKINS.valley;
+        const titleEl = document.getElementById("gem-run-title");
+        if (titleEl) titleEl.textContent = isDash ? "Trail Dash Complete!" : "Gem Run Complete!";
+
         buildValleyCourse();
         resizeGemRunCanvas();
         updateGemRunHudDom();
@@ -445,6 +528,10 @@
         pointerHeld = false;
         keyHeld = false;
         safeSfx("summit");
+        const bestKey = isDash ? "dash" : "run";
+        const prevBest = loadBestScore(bestKey);
+        const isNewBest = runState.score > prevBest;
+        if (isNewBest) saveBestScore(bestKey, runState.score);
 
         // Spawn celebratory confetti around the Camp Flag
         const confettiColors = ["#fde047", "#34d399", "#38bdf8", "#fb7185", "#c084fc"];
@@ -463,7 +550,7 @@
 
         let prizeSummary = null;
         if (typeof window.applyGemRunRewards === "function" && activePlayerRef) {
-            prizeSummary = window.applyGemRunRewards(activePlayerRef, runState.gemsCollected, runState.starsCollected);
+            prizeSummary = window.applyGemRunRewards(activePlayerRef, runState.gemsCollected, runState.starsCollected, { dash: isDash });
         }
 
         const resultsBox = document.getElementById("gem-run-results");
@@ -474,6 +561,11 @@
             const gWord = runState.gemsCollected === 1 ? "gem" : "gems";
             const sWord = runState.starsCollected === 1 ? "star" : "stars";
             haulLine.textContent = "You collected " + runState.gemsCollected + " " + gWord + " and " + runState.starsCollected + " " + sWord + "!";
+        }
+        const scoreLine = document.getElementById("gem-run-score-text");
+        if (scoreLine) {
+            scoreLine.textContent = "Score " + runState.score + " · Longest chain " + runState.bestCombo + " · " +
+                (isNewBest ? "🏅 New best!" : "Best to beat: " + prevBest);
         }
 
         if (prizeBox) {
@@ -489,6 +581,9 @@
             } else if (prizeSummary && prizeSummary.type === "bonus_gems") {
                 prizeBox.classList.remove("hidden");
                 prizeBox.innerHTML = '<div class="font-display font-bold text-amber-200 text-sm">⭐ Star Bonus: +' + prizeSummary.amount + ' Extra Gems!</div>';
+            } else if (prizeSummary && prizeSummary.type === "steps") {
+                prizeBox.classList.remove("hidden");
+                prizeBox.innerHTML = '<div class="font-display font-bold text-amber-200 text-base">⭐ Star Boost: +1 trail stone!</div>';
             } else {
                 prizeBox.classList.add("hidden");
                 prizeBox.innerHTML = "";
@@ -566,7 +661,11 @@
 
         if (runState.slowTimer > 0) runState.slowTimer = Math.max(0, runState.slowTimer - dt);
         const speedMult = runState.slowTimer > 0 ? 0.58 : 1.0;
-        const curSpeed = BASE_SPEED * speedMult;
+        const curSpeed = BASE_SPEED * speedMult * (1 + SPEED_RAMP * Math.min(1, runState.scrollX / runState.finishX));
+        if (runState.comboTimer > 0) {
+            runState.comboTimer = Math.max(0, runState.comboTimer - dt);
+            if (runState.comboTimer === 0) runState.combo = 0;
+        }
         runState.scrollX += curSpeed * dt;
         r.runCycle += dt * (r.onGround ? (11 * speedMult) : 4);
 
@@ -628,6 +727,20 @@
             }
         });
 
+        // 2b. Fallen Logs: jump over them, or stumble (slows down and breaks the chain, never hurts)
+        runState.logs.forEach(function (log) {
+            if (log.hit) return;
+            if (Math.abs(runnerWorldX - log.x) < 24 && r.y > groundY - 24) {
+                log.hit = true;
+                runState.slowTimer = 0.7;
+                runState.combo = 0;
+                runState.comboTimer = 0;
+                r.squash = 0.3;
+                safeSfx("gravel");
+                spawnCollectBurst(r.x, groundY - 14, "#b45309", "Oops! Jump the logs");
+            }
+        });
+
         // 3. Collect Sparkling Trail Gems
         let hudDirty = false;
         runState.gems.forEach(function (g) {
@@ -638,8 +751,14 @@
                 g.collected = true;
                 runState.gemsCollected++;
                 hudDirty = true;
-                safeSfx("sparkle");
-                spawnCollectBurst(gx, gy, "#38bdf8", "+1 💎");
+                const before = comboMultiplier();
+                runState.combo++;
+                runState.comboTimer = COMBO_WINDOW_SEC;
+                runState.bestCombo = Math.max(runState.bestCombo, runState.combo);
+                const mult = comboMultiplier();
+                runState.score += 10 * mult;
+                safeSfx("combo", runState.combo - 1);
+                spawnCollectBurst(gx, gy, mult > 1 ? "#fbbf24" : "#38bdf8", mult > before ? ("Chain ×" + mult + "!") : "+1 💎");
             }
         });
 
@@ -651,6 +770,8 @@
             if (Math.hypot(sx - r.x, sy - runnerCenterY) < 44) {
                 s.collected = true;
                 runState.starsCollected++;
+                runState.score += 100;
+                if (runState.combo > 0) runState.comboTimer = COMBO_WINDOW_SEC;
                 hudDirty = true;
                 safeSfx("correct");
                 spawnCollectBurst(sx, sy, "#fde047", "⭐ Star!");
@@ -703,9 +824,9 @@
 
         // 1. Cedar Valley Sunlit Sky Gradient
         const sky = ctx.createLinearGradient(0, 0, 0, groundY);
-        sky.addColorStop(0, "#1d4ed8");
-        sky.addColorStop(0.52, "#38bdf8");
-        sky.addColorStop(1, "#fef3c7");
+        sky.addColorStop(0, skin.sky[0]);
+        sky.addColorStop(0.52, skin.sky[1]);
+        sky.addColorStop(1, skin.sky[2]);
         ctx.fillStyle = sky;
         ctx.fillRect(0, 0, viewW, viewH);
 
@@ -736,7 +857,7 @@
         const mtnOffset = (runState.scrollX * 0.14) % 320;
         for (let m = -1; m < Math.ceil(viewW / 320) + 2; m++) {
             const mx = m * 320 - mtnOffset;
-            ctx.fillStyle = "#475569";
+            ctx.fillStyle = skin.peak;
             ctx.beginPath();
             ctx.moveTo(mx - 170, groundY);
             ctx.lineTo(mx, groundY - 175);
@@ -744,7 +865,7 @@
             ctx.closePath();
             ctx.fill();
 
-            ctx.fillStyle = "#f8fafc";
+            ctx.fillStyle = skin.cap;
             ctx.beginPath();
             ctx.moveTo(mx - 44, groundY - 130);
             ctx.lineTo(mx, groundY - 175);
@@ -757,7 +878,7 @@
 
         // 3. Parallax Rolling Cedar Hills & Pines
         const treeOffset = (runState.scrollX * 0.38) % 150;
-        ctx.fillStyle = "#2d6a4f";
+        ctx.fillStyle = skin.hill;
         ctx.beginPath();
         ctx.moveTo(0, groundY);
         for (let x = 0; x <= viewW + 40; x += 40) {
@@ -770,21 +891,21 @@
 
         for (let t = -1; t < Math.ceil(viewW / 150) + 2; t++) {
             const tx = t * 150 - treeOffset;
-            drawPineSilhouette(tx, groundY - 12, 0.92 + ((t & 1) * 0.18), "#1b4332");
+            drawPineSilhouette(tx, groundY - 12, 0.92 + ((t & 1) * 0.18), skin.tree);
         }
 
         // 4. Foreground Meadow Ground & Warm Dirt Footpath
-        ctx.fillStyle = "#4d9c3f";
+        ctx.fillStyle = skin.turf;
         ctx.fillRect(0, groundY - 6, viewW, viewH - groundY + 6);
-        ctx.fillStyle = "#c9a56b";
+        ctx.fillStyle = skin.path;
         ctx.fillRect(0, groundY, viewW, 20);
-        ctx.fillStyle = "#36782c";
+        ctx.fillStyle = skin.deep;
         ctx.fillRect(0, groundY + 20, viewW, viewH - groundY - 20);
 
         // Scrolling grass tufts & wildflowers along path edge
         const tuftOffset = runState.scrollX % 90;
         for (let gx = -tuftOffset; gx < viewW + 90; gx += 90) {
-            ctx.fillStyle = "#74c655";
+            ctx.fillStyle = skin.tuft;
             ctx.beginPath();
             ctx.arc(gx + 16, groundY - 2, 7, Math.PI, 0);
             ctx.arc(gx + 26, groundY - 2, 5, Math.PI, 0);
@@ -829,6 +950,27 @@
             ctx.beginPath();
             ctx.ellipse(sx - 8, groundY + 4, p.w * 0.32, 4.5, 0, 0, Math.PI * 2);
             ctx.fill();
+        });
+
+        // 6b. Fallen Logs
+        runState.logs.forEach(function (log) {
+            const sx = log.x - runState.scrollX;
+            if (sx < -60 || sx > viewW + 60) return;
+            ctx.fillStyle = "#6b3f1d";
+            ctx.beginPath();
+            ctx.rect(sx - 20, groundY - 30, 40, 30);
+            ctx.fill();
+            ctx.fillStyle = "#8a5528";
+            ctx.fillRect(sx - 20, groundY - 30, 40, 8);
+            ctx.fillStyle = "#e8c48f";
+            ctx.beginPath();
+            ctx.ellipse(sx - 20, groundY - 15, 7, 15, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = "#a9713a";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.ellipse(sx - 20, groundY - 15, 3.5, 8, 0, 0, Math.PI * 2);
+            ctx.stroke();
         });
 
         // 7. Bouncy Spotted Forest Mushrooms
@@ -904,7 +1046,7 @@
         });
 
         // 10. Base Camp Finish Flag & Arch
-        const flagX = runState.finishX - runState.scrollX + runState.runner.x;
+        const flagX = runState.finishX - runState.scrollX;
         if (flagX < viewW + 120 && flagX > -120) {
             // Camp Tent beside finish line
             ctx.fillStyle = "#ea7a1e";
@@ -963,6 +1105,34 @@
             ctx.fillText(pop.text, pop.x, pop.y);
         });
         ctx.globalAlpha = 1;
+
+        // 13. Progress strip, chain meter, and a first-seconds reminder of the controls
+        const barW = Math.min(420, viewW - 32);
+        const barX = (viewW - barW) / 2;
+        ctx.fillStyle = "rgba(15, 23, 42, 0.45)";
+        ctx.fillRect(barX, 66, barW, 7);
+        ctx.fillStyle = "#fbbf24";
+        ctx.fillRect(barX, 66, barW * Math.min(1, runnerProgress()), 7);
+
+        if (runState.combo >= 3 && !runState.finished) {
+            ctx.font = "800 30px Fredoka, Nunito, sans-serif";
+            ctx.fillStyle = "#0f172a";
+            ctx.fillText("Chain ×" + comboMultiplier(), viewW / 2 + 2, 118);
+            ctx.fillStyle = "#fde047";
+            ctx.fillText("Chain ×" + comboMultiplier(), viewW / 2, 116);
+            ctx.fillRect(viewW / 2 - 50, 128, 100 * (runState.comboTimer / COMBO_WINDOW_SEC), 5);
+        }
+        if (runState.scrollX < 480) {
+            ctx.font = "800 20px Fredoka, Nunito, sans-serif";
+            ctx.fillStyle = "#0f172a";
+            ctx.fillText("Tap to jump · Hold to glide", viewW / 2 + 1.5, groundY + 71.5);
+            ctx.fillStyle = "#ffffff";
+            ctx.fillText("Tap to jump · Hold to glide", viewW / 2, groundY + 70);
+        }
+    }
+
+    function runnerProgress() {
+        return (runState.scrollX + runState.runner.x) / runState.finishX;
     }
 
     function drawExplorerRunner(nowSec) {
@@ -1081,6 +1251,7 @@
 
     // Export globals for index.html and game.js
     window.openGemRunOfferModal = openGemRunOfferModal;
+    window.startTrailDash = startTrailDash;
     window.startGemRunFromOffer = startGemRunFromOffer;
     window.declineGemRunOffer = declineGemRunOffer;
     window.finishGemRunEarly = finishGemRunEarly;

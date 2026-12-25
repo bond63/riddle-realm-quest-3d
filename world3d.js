@@ -129,7 +129,7 @@
     }
 
     function stdMat(colorHex, opts) {
-        return new THREE.MeshStandardMaterial(Object.assign({ color: colorHex, roughness: 0.82, metalness: 0.04 }, opts || {}));
+        return new THREE.MeshStandardMaterial(Object.assign({ color: colorHex, roughness: 0.82, metalness: 0.04, envMapIntensity: 0.2 }, opts || {}));
     }
 
     function sculptOrganicSphere(radius, widthSegs, heightSegs, jitterAmt, squashY) {
@@ -1158,7 +1158,7 @@
             renderer.shadowMap.enabled = true;
             renderer.shadowMap.type = THREE.PCFSoftShadowMap;
             renderer.toneMapping = THREE.ACESFilmicToneMapping;
-            renderer.toneMappingExposure = 1.12;
+            renderer.toneMappingExposure = 1.05;
             container.innerHTML = "";
             container.appendChild(renderer.domElement);
             setupCameraPointerControls(renderer.domElement);
@@ -1212,10 +1212,10 @@
         scene.environment = envTex;
         scene.fog = new THREE.FogExp2(theme.fog || 0xbae6fd, 0.0076);
 
-        hemiLight = new THREE.HemisphereLight(0xf0f9ff, theme.ground || 0x3b7a42, 0.9);
+        hemiLight = new THREE.HemisphereLight(0xf0f9ff, theme.ground || 0x3b7a42, 0.36);
         scene.add(hemiLight);
 
-        sunLight = new THREE.DirectionalLight(0xfffbeb, 1.25);
+        sunLight = new THREE.DirectionalLight(0xfffbeb, 0.92);
         sunLight.position.set(28, 46, 24);
         sunLight.castShadow = true;
         sunLight.shadow.mapSize.width = 1024;
@@ -1772,13 +1772,27 @@
                 camera.position.lerp(new THREE.Vector3(pPos.x, pPos.y + 1.5, pPos.z + 3.6), 0.14);
                 camera.lookAt(pPos.x, pPos.y + 1.15, pPos.z);
             } else {
-                const dist = 11.6 * cameraOrbit.zoom;
+                // Chase camera: sit behind the explorer and look down the trail, so
+                // the stones ahead stay in view (tall phone screens pull back further).
+                const portrait = camera.aspect < 0.85;
+                const aheadPos = getTileWorldPosition(Math.min(totalTiles, (activePlayer.position || 0) + 3));
+                let headX = aheadPos.x - activePos.x, headZ = aheadPos.z - activePos.z;
+                if (Math.hypot(headX, headZ) < 0.5) { headX = 0; headZ = -1; }
+                const wantYaw = Math.atan2(-headX, -headZ) * 0.85;
+                cameraOrbit.trailYaw = (cameraOrbit.trailYaw || 0) + (wantYaw - (cameraOrbit.trailYaw || 0)) * Math.min(1, dt * 2.5);
+                const viewYaw = cameraOrbit.yaw + cameraOrbit.trailYaw;
+                const dist = (portrait ? 14.5 : 11.6) * cameraOrbit.zoom;
+                const lookAhead = portrait ? 3.4 : 2.6;
                 const horiz = Math.cos(cameraOrbit.pitch) * dist;
-                const camX = activePos.x + Math.sin(cameraOrbit.yaw) * horiz + shakeX;
+                const camX = activePos.x + Math.sin(viewYaw) * horiz + shakeX;
                 const camY = activePos.y + 1.85 + Math.sin(cameraOrbit.pitch) * dist + shakeY;
-                const camZ = activePos.z + Math.cos(cameraOrbit.yaw) * horiz;
+                const camZ = activePos.z + Math.cos(viewYaw) * horiz;
                 camera.position.lerp(new THREE.Vector3(camX, camY, camZ), 0.12);
-                camera.lookAt(activePos.x, activePos.y + 1.25, activePos.z - 2.2);
+                camera.lookAt(
+                    activePos.x - Math.sin(viewYaw) * lookAhead,
+                    activePos.y + 1.25,
+                    activePos.z - Math.cos(viewYaw) * lookAhead
+                );
             }
         }
 

@@ -1905,7 +1905,7 @@
         }
     }
 
-    function applyGemRunRewards(player, gemsCollected, starsCollected) {
+    function applyGemRunRewards(player, gemsCollected, starsCollected, opts) {
         const p = player || gameState.players[gameState.currentTurnIndex];
         if (!p) return null;
         const gemsToAdd = Math.max(0, Number(gemsCollected) || 0);
@@ -1913,7 +1913,13 @@
 
         let prize = null;
         const stars = Math.max(0, Number(starsCollected) || 0);
-        if (stars > 0) {
+        if (opts && opts.dash) {
+            // Trail Dash star: one bonus stone, always short of the Summit so its gate still counts
+            if (stars > 0 && p.position < BOARD_TILES - 2) {
+                advancePlayerBonusSteps(p, 1);
+                prize = { type: "steps", amount: 1 };
+            }
+        } else if (stars > 0) {
             const winChance = stars >= 3 ? 1.0 : (stars === 2 ? 0.85 : 0.55);
             if (Math.random() <= winChance) {
                 const discovered = new Set((gameState.discoveryCards || []).map(function (c) { return c.title; }));
@@ -1986,6 +1992,8 @@
         }
         const altRewBtn = document.getElementById("challenge-alt-reward-btn");
         if (altRewBtn) altRewBtn.classList.add("hidden");
+        const dashSkipBtn = document.getElementById("challenge-skip-dash-btn");
+        if (dashSkipBtn) dashSkipBtn.classList.add("hidden");
 
         const isDouble = Boolean(specialContext && specialContext.doubleStakes);
         const qObj = pickQuestionSafe(player, preferredKind, { tierBoost: isDouble });
@@ -2317,8 +2325,12 @@
         const altRewBtn = document.getElementById("challenge-alt-reward-btn");
         if (contBtn) {
             contBtn.classList.remove("hidden");
-            contBtn.textContent = ch.offerRopeBridgeChoice ? "💎 Safe Bank (+8 Extra Gems)" : "Continue Trail →";
+            contBtn.textContent = ch.offerRopeBridgeChoice ? "💎 Safe Bank (+8 Extra Gems)"
+                : (canOfferTrailDash(ch) ? "🏃 Trail Dash!" : "Continue Trail →");
         }
+        const dashSkipBtn = document.getElementById("challenge-skip-dash-btn");
+        if (dashSkipBtn) dashSkipBtn.classList.toggle("hidden", !canOfferTrailDash(ch) || Boolean(ch.offerRopeBridgeChoice));
+        if (contBtn && contBtn.scrollIntoView) contBtn.scrollIntoView({ block: "nearest" });
         if (altRewBtn) {
             altRewBtn.classList.toggle("hidden", !ch.offerRopeBridgeChoice);
         }
@@ -2359,7 +2371,15 @@
         closeChallengeAndContinue();
     }
 
-    function closeChallengeAndContinue() {
+    // A correct answer opens a Trail Dash, unless it already earned a full Gem Run Ticket
+    function canOfferTrailDash(ch) {
+        return Boolean(ch && ch.wasCorrect && !ch.earnedRunTicket && isMyTurn() &&
+            typeof window.startTrailDash === "function");
+    }
+
+    function closeChallengeAndContinue(skipDash) {
+        const dashSkipBtn = document.getElementById("challenge-skip-dash-btn");
+        if (dashSkipBtn) dashSkipBtn.classList.add("hidden");
         const altRewBtn = document.getElementById("challenge-alt-reward-btn");
         if (altRewBtn) altRewBtn.classList.add("hidden");
         const chRef = gameState.activeChallenge;
@@ -2405,6 +2425,11 @@
                 const justEarned = Boolean(ch.earnedRunTicket);
                 gameState.activeChallenge = null;
                 window.openGemRunOfferModal(runPlayer, function () { advanceTurn(); }, { justEarned: justEarned });
+                return;
+            }
+            if (canOfferTrailDash(ch) && skipDash !== true) {
+                gameState.activeChallenge = null;
+                window.startTrailDash(ch.player, function () { advanceTurn(); });
                 return;
             }
         }
