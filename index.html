@@ -601,6 +601,10 @@
                 <button id="continue-saved-btn" type="button" onclick="resumeSavedExpedition()" class="hidden gbtn gbtn-gold w-full text-sm sm:text-base">
                     ▶️ Continue Saved (<span id="saved-summary-label">Tile 1</span>)
                 </button>
+                <label class="flex items-center justify-between gap-3 text-sm font-bold text-emerald-100">
+                    <span>🎒 What grade are you in?</span>
+                    <select id="quick-grade-select" class="ginput font-bold" aria-label="School grade"></select>
+                </label>
                 <button type="button" onclick="quickStartPlayFirst()" class="gbtn gbtn-green w-full text-base sm:text-lg">
                     🌲 Start Exploring!
                 </button>
@@ -1146,6 +1150,7 @@
     <!-- ==================== MODULAR SCRIPTS (FLAT NETLIFY FOLDER) ==================== -->
     <script src="audio.js"></script>
     <script src="curriculum-bank.js"></script>
+    <script src="math-templates.js"></script>
     <script src="curriculum-generators.js"></script>
     <script src="gemrun.js"></script>
     <script src="world3d.js"></script>

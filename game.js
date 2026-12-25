@@ -19,6 +19,7 @@
     const BASE_CAMP_STORAGE_KEY = "riddle_realm_base_camp_v1";
     const PASS_STORAGE_KEY = "riddle_realm_explorer_pass_v1";
     const PARENT_PIN_KEY = "riddle_realm_parent_pin";
+    const QUICK_GRADE_KEY = "riddle_realm_quick_grade_v1";
     const DEVICE_LINK_PREF_KEY = "riddle_realm_last_device_link_v1";
     const COLLECTION_STORAGE_KEY = "riddle_realm_collection_v1";
 
@@ -1502,10 +1503,32 @@
         return (gameState.sideTrails || []).find(function (st) { return st.id === player.sideTrail.id; }) || null;
     }
 
+    // Remember the grade picked on the home screen, so "Start Exploring!" suits this child
+    function loadQuickGrade() {
+        try {
+            const g = Number(localStorage.getItem(QUICK_GRADE_KEY));
+            if (Number.isInteger(g) && g >= 1 && g <= 12) return g;
+        } catch (e) {}
+        return 4;
+    }
+
+    function setupQuickGradeSelect() {
+        const sel = document.getElementById("quick-grade-select");
+        if (!sel) return;
+        const current = loadQuickGrade();
+        sel.innerHTML = "";
+        for (let g = 1; g <= 12; g++) sel.add(new Option("Grade " + g, String(g), false, g === current));
+        sel.addEventListener("change", function () {
+            try { localStorage.setItem(QUICK_GRADE_KEY, sel.value); } catch (e) {}
+        });
+    }
+
     function quickStartPlayFirst() {
+        const gradeSel = document.getElementById("quick-grade-select");
+        const quickGrade = Number(gradeSel && gradeSel.value) || loadQuickGrade();
         safeEnsureAudio();
         safeCallSfx("step");
-        setupConfig.ageBand = "9-11";
+        setupConfig.ageBand = (typeof window.bandForGrade === "function") ? window.bandForGrade(quickGrade) : "9-11";
         setupConfig.mode = "solo";
         setupConfig.deviceLink = "same";
         setupConfig.draftExplorers = [{
@@ -1513,7 +1536,7 @@
             avatar: "owl",
             color: "emerald",
             specialty: "scholar",
-            grade: 4,
+            grade: quickGrade,
             challenge: 0,
             sprint: false
         }];
@@ -2317,7 +2340,8 @@
             if (fb) {
                 fb.className = "q-feedback is-wrong";
                 fb.innerHTML = '<div class="font-display text-xl">💡 Good try! Answer: <span class="text-amber-200">' + qObj.answer + '</span></div>' +
-                    '<div class="text-sm mt-0.5">' + penaltyMsg + '</div>';
+                    '<div class="text-sm mt-0.5">' + penaltyMsg + '</div>' +
+                    (qObj.fact ? ('<div class="text-sm mt-1.5 font-semibold text-rose-50/90">🔎 ' + qObj.fact + '</div>') : "");
             }
         }
 
@@ -3690,6 +3714,7 @@
 
     function bootEngineSafely() {
         loadBaseCampState();
+        setupQuickGradeSelect();
         if (typeof window.syncSeenQuestionsWithHistory === "function") {
             gameState.seenQuestionKeys = window.syncSeenQuestionsWithHistory(gameState.seenQuestionKeys);
         }

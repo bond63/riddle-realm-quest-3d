@@ -151,6 +151,14 @@
         savePersistentQuestionHistory();
     }
 
+    // When a pool runs dry, free only the half seen longest ago. The newest half stays
+    // blocked, so a question can never come straight back after a restart.
+    function releaseOldestSeen(keys) {
+        const wanted = new Set(keys);
+        const oldestFirst = Array.from(persistentSeenKeys).filter(function (k) { return wanted.has(k); });
+        clearSpecificHistoryKeys(oldestFirst.slice(0, Math.max(1, Math.ceil(oldestFirst.length / 2))));
+    }
+
     function resetPersistentQuestionHistory() {
         persistentSeenKeys.clear();
         Object.keys(shuffleBags).forEach(function (k) { delete shuffleBags[k]; });
@@ -651,11 +659,32 @@
         };
     }
 
+    const recentTemplates = [];
+
+    // Pick a fresh-number template for this grade, avoiding the last few used
+    function generateTemplateMath(grade) {
+        const all = (window.MATH_TEMPLATES || []).filter(function (t) { return t.grades.indexOf(grade) !== -1; });
+        if (!all.length) return null;
+        const fresh = all.filter(function (t) { return recentTemplates.indexOf(t.id) === -1; });
+        const pool = fresh.length ? fresh : all;
+        const t = pool[Math.floor(sessionRandom() * pool.length)];
+        const made = t.make(function (min, max) { return min + Math.floor(sessionRandom() * (max - min + 1)); });
+        const sig = "math:t:" + t.id + ":" + stringHash(made[0] + made[1]);
+        return {
+            id: "pm-" + sig, sigKey: sig, templateId: t.id,
+            kind: "math", subject: "math", grade: grade, tier: 2,
+            curriculum: "Math practice · Grade " + grade,
+            passage: made[0], q: made[1],
+            options: uniqueOptions(made[2], made[3]), answer: String(made[2]),
+            clue: made[4], fact: made[5]
+        };
+    }
+
     function dealUniqueParametricMath(targetGrade) {
         let candidate = null;
         for (let attempt = 0; attempt < 48; attempt++) {
             const seed = ((Date.now() & 0xffffffff) + Math.floor(sessionRandom() * 1000000) + attempt * 7919) >>> 0;
-            const q = generateParametricGradeMath(targetGrade, seed);
+            const q = (sessionRandom() < 0.7 && generateTemplateMath(targetGrade)) || generateParametricGradeMath(targetGrade, seed);
             if (!hasSeenQuestionKey(q.sigKey)) {
                 candidate = q;
                 break;
@@ -663,6 +692,10 @@
             candidate = q;
         }
         recordSeenQuestionKey(candidate.sigKey);
+        if (candidate.templateId) {
+            recentTemplates.push(candidate.templateId);
+            if (recentTemplates.length > 3) recentTemplates.shift();
+        }
         const mathCards = [
             { title: "Old-Growth Douglas Fir", icon: "🌲", alt: "Hiker's Stone Cairn" },
             { title: "Hiker's Stone Cairn", icon: "🗿", alt: "Crystalline Quartz Vein" },
@@ -741,9 +774,11 @@
         }
 
         if (shuffleBags[bagKey].length === 0) {
-            clearSpecificHistoryKeys(fullLockedPool.map(function (q) { return "pilot:" + q.id; }));
+            releaseOldestSeen(fullLockedPool.map(function (q) { return "pilot:" + q.id; }));
             reseedSessionShuffle();
-            shuffleBags[bagKey] = interleaveWeightedByExactGrade(fullLockedPool, targetGrade);
+            shuffleBags[bagKey] = interleaveWeightedByExactGrade(fullLockedPool.filter(function (q) {
+                return !hasSeenQuestionKey("pilot:" + q.id);
+            }), targetGrade);
         }
 
         const pick = shuffleBags[bagKey].shift();
@@ -782,7 +817,7 @@
                 return "pilot:" + q.id;
             });
             if (!bandKeys.length) return null;
-            clearSpecificHistoryKeys(bandKeys);
+            releaseOldestSeen(bandKeys);
             reseedSessionShuffle();
             allowedKinds.forEach(function (k) {
                 const gs = window.gameState || { curriculumTrack: "all" };
@@ -985,6 +1020,9 @@
             const atlasPick = dealUnseenTemplateFromCatalog("atlas", "atlas", ATLAS_CATALOG, targetGrade);
             if (atlasPick) return atlasPick;
         }
+
+        // 2c. Half of math stones use fresh numbers, which also makes the written bank last longer
+        if (kindReq === "math" && sessionRandom() < 0.5) return dealUniqueParametricMath(targetGrade);
 
         // 3. Primary 518-question Grade ± 1 Shuffle-Bag Dealer (+ Thin-Kind Rotation)
         if (isPilotEligible(player)) {
