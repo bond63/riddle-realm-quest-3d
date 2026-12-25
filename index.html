@@ -605,6 +605,14 @@
                     <span>🎒 What grade are you in?</span>
                     <select id="quick-grade-select" class="ginput font-bold" aria-label="School grade"></select>
                 </label>
+                <label class="flex items-center justify-between gap-3 text-sm font-bold text-emerald-100">
+                    <span>📚 Questions from</span>
+                    <select id="quick-source-select" onchange="setCurriculumTrack(this.value)" class="ginput font-bold" aria-label="Where questions come from">
+                        <option value="all">Public + Catholic</option>
+                        <option value="public">Public only</option>
+                        <option value="catholic">Faith &amp; Family Life only</option>
+                    </select>
+                </label>
                 <button type="button" onclick="quickStartPlayFirst()" class="gbtn gbtn-green w-full text-base sm:text-lg">
                     🌲 Start Exploring!
                 </button>
@@ -678,7 +686,11 @@
                         </button>
                         <button type="button" id="setup-track-public" onclick="setCurriculumTrack('public')" class="gchoice text-left">
                             <div class="font-display font-bold text-xs sm:text-sm">🍁 Ontario Public Only</div>
-                            <div class="text-[10px] text-slate-300">Language, Math, Science &amp; Geography</div>
+                            <div class="text-[10px] text-slate-300">Language, Math, Science &amp; Social Studies</div>
+                        </button>
+                        <button type="button" id="setup-track-catholic" onclick="setCurriculumTrack('catholic')" class="gchoice text-left col-span-2">
+                            <div class="font-display font-bold text-xs sm:text-sm">🕊️ Faith &amp; Family Life Only</div>
+                            <div class="text-[10px] text-slate-300">Smaller set, so questions repeat sooner</div>
                         </button>
                     </div>
                 </div>
@@ -1111,6 +1123,7 @@
                     <div class="grid grid-cols-2 gap-2">
                         <button type="button" id="parent-track-all" onclick="setCurriculumTrack('all')" class="gchip is-selected">✝️ Public + Catholic</button>
                         <button type="button" id="parent-track-public" onclick="setCurriculumTrack('public')" class="gchip">🍁 Public Only</button>
+                        <button type="button" id="parent-track-catholic" onclick="setCurriculumTrack('catholic')" class="gchip col-span-2">🕊️ Faith &amp; Family Life Only</button>
                     </div>
                 </div>
                 <div class="gp-section flex items-center justify-between gap-2">
@@ -1150,6 +1163,7 @@
     <!-- ==================== MODULAR SCRIPTS (FLAT NETLIFY FOLDER) ==================== -->
     <script src="audio.js"></script>
     <script src="curriculum-bank.js"></script>
+    <script src="curriculum-bank-4-7.js"></script>
     <script src="math-templates.js"></script>
     <script src="curriculum-generators.js"></script>
     <script src="gemrun.js"></script>

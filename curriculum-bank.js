@@ -17,7 +17,10 @@
         "@S": "Science and Technology 2022 · Grade ",
         "@R": "Religious Education 2012 (ICE) · Grade ",
         "@F": "Family Life Education 2023 (ICE) · Grade ",
+        "@SS4": "Social Studies 2023 · Grade 4",
+        "@G7": "Geography 2023 · Grade 7",
         "@SS": "Social Studies 2018 · Grade ",
+        "@H7": "History (revised 2026) · Grade 7",
         "@H": "History 2018 · Grade ",
         "@G": "Geography 2018 · Grade ",
         "@E9": "English Grade 9 (ENL1W) 2023 · Grade 9 · ",
@@ -725,4 +728,5 @@
 
     window.ALL_CURRICULUM = RAW_V4_BANK.map(unpackRow);
     window.ONTARIO_CURRICULUM_BANK = window.ALL_CURRICULUM;
+    window.unpackCurriculumRow = unpackRow; // lets extra question files use the same format
 })();

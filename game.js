@@ -20,6 +20,7 @@
     const PASS_STORAGE_KEY = "riddle_realm_explorer_pass_v1";
     const PARENT_PIN_KEY = "riddle_realm_parent_pin";
     const QUICK_GRADE_KEY = "riddle_realm_quick_grade_v1";
+    const QUESTION_SOURCE_KEY = "riddle_realm_question_source_v1";
     const DEVICE_LINK_PREF_KEY = "riddle_realm_last_device_link_v1";
     const COLLECTION_STORAGE_KEY = "riddle_realm_collection_v1";
 
@@ -1143,18 +1144,31 @@
     }
 
     function setCurriculumTrack(track) {
+        applyQuestionSource(track);
+        try { localStorage.setItem(QUESTION_SOURCE_KEY, track); } catch (e) {}
+        if (gameState.started) saveExpeditionToLocal();
+    }
+
+    // Question source: "all" (public + Catholic), "public", or "catholic" (Faith & Family Life only)
+    function loadQuestionSource() {
+        try {
+            const t = localStorage.getItem(QUESTION_SOURCE_KEY);
+            if (t === "all" || t === "public" || t === "catholic") return t;
+        } catch (e) {}
+        return null;
+    }
+
+    function applyQuestionSource(track) {
         setupConfig.curriculumTrack = track;
         gameState.curriculumTrack = track;
-        const isAll = track === "all";
-        ["setup-track-all", "parent-track-all"].forEach(function (id) {
-            const el = document.getElementById(id);
-            if (el) el.classList.toggle("is-selected", isAll);
+        ["all", "public", "catholic"].forEach(function (t) {
+            ["setup-track-", "parent-track-"].forEach(function (prefix) {
+                const el = document.getElementById(prefix + t);
+                if (el) el.classList.toggle("is-selected", t === track);
+            });
         });
-        ["setup-track-public", "parent-track-public"].forEach(function (id) {
-            const el = document.getElementById(id);
-            if (el) el.classList.toggle("is-selected", !isAll);
-        });
-        saveExpeditionToLocal();
+        const sel = document.getElementById("quick-source-select");
+        if (sel) sel.value = track;
     }
 
     function selectGameMode(mode) {
@@ -1625,7 +1639,7 @@
         safeEnsureAudio();
         gameState.started = true;
         gameState.ageBand = saved.ageBand || "9-11";
-        gameState.curriculumTrack = saved.curriculumTrack || "all";
+        applyQuestionSource(loadQuestionSource() || saved.curriculumTrack || "all");
         gameState.mode = saved.mode || "solo";
         gameState.baseMode = saved.baseMode || gameState.mode;
         gameState.multiStyle = saved.multiStyle || "race";
@@ -2502,7 +2516,7 @@
         if (lTitle) lTitle.textContent = lesson.title;
         if (lQuote) lQuote.textContent = "\"" + lesson.quote + "\"";
         if (lStory) lStory.textContent = lesson.story;
-        if (lOcsge) lOcsge.textContent = gameState.curriculumTrack === "all" ? (lesson.ocsge || "") : "";
+        if (lOcsge) lOcsge.textContent = gameState.curriculumTrack !== "public" ? (lesson.ocsge || "") : "";
         gameState.isRolling = true;
         updateAllHUD();
         if (typeof window.celebrateAtPlayer === "function") window.celebrateAtPlayer(player, "🏔️ SUMMIT!", true);
@@ -3715,6 +3729,7 @@
     function bootEngineSafely() {
         loadBaseCampState();
         setupQuickGradeSelect();
+        applyQuestionSource(loadQuestionSource() || "all");
         if (typeof window.syncSeenQuestionsWithHistory === "function") {
             gameState.seenQuestionKeys = window.syncSeenQuestionsWithHistory(gameState.seenQuestionKeys);
         }

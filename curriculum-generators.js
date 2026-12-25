@@ -269,6 +269,7 @@
 
     function isTrackAllowed(q) {
         const gs = window.gameState || { curriculumTrack: "all" };
+        if (gs.curriculumTrack === "catholic") return q.track === "catholic";
         if (gs.curriculumTrack === "public") {
             return q.track !== "catholic" && q.subject !== "re" && q.subject !== "fle" && q.kind !== "faith";
         }
@@ -731,6 +732,7 @@
 
     function getAllowedCurriculumKinds() {
         const gs = window.gameState || { curriculumTrack: "all" };
+        if (gs.curriculumTrack === "catholic") return ["faith"];
         return gs.curriculumTrack === "public"
             ? ["story", "math", "weather", "history"]
             : ["story", "math", "weather", "history", "faith"];
@@ -994,6 +996,8 @@
         if (gs.curriculumTrack === "public" && kindReq === "faith") {
             kindReq = null;
         }
+        // "Faith & Family Life only": every stone asks a faith question
+        if (gs.curriculumTrack === "catholic") kindReq = "faith";
 
         // 1. Parent Topic Lock always takes strict priority across restarts
         if (isTopicLocked(player)) {
@@ -1086,12 +1090,12 @@
 
         const track = curriculumTrack || ((window.gameState && window.gameState.curriculumTrack) || "all");
         let pool = bank.filter(function (q) {
-            const trackOk = track === "all" || (q.track !== "catholic" && q.subject !== "re" && q.subject !== "fle");
+            const trackOk = track === "catholic" ? q.track === "catholic" : track === "all" || (q.track !== "catholic" && q.subject !== "re" && q.subject !== "fle");
             return q.grade === g && trackOk;
         });
         if (!pool.length) {
             pool = bank.filter(function (q) {
-                return Math.abs(q.grade - g) <= 1 && (track === "all" || q.track !== "catholic");
+                return Math.abs(q.grade - g) <= 1 && (track === "catholic" ? q.track === "catholic" : track === "all" || q.track !== "catholic");
             });
         }
         if (!pool.length) pool = bank;
