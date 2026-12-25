@@ -1,0 +1,1148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>The Riddle Realm Quest 3D</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Fredoka & Nunito -->
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+    <!-- Three.js r128 for 3D Wilderness World -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- PeerJS 1.5.2 for Two-Device Room Sync -->
+    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+    <style>
+        * { box-sizing: border-box; }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Nunito', sans-serif;
+            background: #081224;
+            color: #f8fafc;
+            touch-action: manipulation;
+        }
+        h1, h2, h3, h4, .font-display { font-family: 'Fredoka', sans-serif; }
+
+        /* Full-Viewport 3D Canvas */
+        #three-container {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 1;
+        }
+        #three-container canvas {
+            display: block;
+            width: 100% !important;
+            height: 100% !important;
+            touch-action: none;
+            cursor: grab;
+        }
+        #three-container canvas:active { cursor: grabbing; }
+
+        /* HUD Glass & Controls */
+        .hud-glass {
+            background: rgba(8, 15, 32, 0.76);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(148, 163, 184, 0.35);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.32);
+        }
+        .hud-icon-btn {
+            background: rgba(8, 15, 32, 0.78);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(148, 163, 184, 0.4);
+            color: #fff;
+            font-weight: 800;
+            font-size: 12px;
+            padding: 6px 8px;
+            border-radius: 13px;
+            display: inline-flex;
+            align-items: center;
+            transition: transform .1s, background .15s;
+            cursor: pointer;
+        }
+        .hud-icon-btn:hover { background: rgba(30, 41, 59, 0.92); }
+        .hud-icon-btn:active { transform: translateY(2px); }
+        .hud-icon-btn.is-off { opacity: .55; }
+        .hud-pill {
+            background: rgba(8, 15, 32, 0.78);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(251, 191, 36, 0.35);
+            font-weight: 800;
+            font-size: 11px;
+            padding: 5px 9px;
+            border-radius: 12px;
+            display: inline-flex;
+            gap: 4px;
+            align-items: center;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+        }
+        @media (min-width: 640px) {
+            .hud-pill { font-size: 12px; }
+            .hud-icon-btn { font-size: 13px; padding: 7px 11px; border-radius: 14px; }
+        }
+
+        /* Player Cards & Trail Bar */
+        .player-card {
+            background: rgba(10, 19, 38, 0.84);
+            backdrop-filter: blur(10px);
+            border: 2px solid rgba(148, 163, 184, 0.35);
+            border-radius: 16px;
+            padding: 6px 10px;
+            min-width: 150px;
+            max-width: 240px;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.32);
+        }
+        .player-card.is-active { border-color: #fbbf24; }
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.5); }
+            50% { box-shadow: 0 0 0 8px rgba(250, 204, 21, 0); }
+        }
+        .active-turn-ring { animation: pulseGlow 2s infinite; }
+
+        #trail-progress {
+            position: relative;
+            display: flex;
+            gap: 2px;
+            height: 9px;
+            width: 100%;
+            align-items: center;
+        }
+        .trail-seg {
+            flex: 1;
+            height: 6px;
+            border-radius: 999px;
+            opacity: 0.78;
+            transition: opacity .2s;
+        }
+        .trail-seg.passed { opacity: 1; height: 8px; }
+        .trail-marker {
+            position: absolute;
+            top: -10px;
+            transform: translateX(-50%);
+            font-size: 15px;
+            filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.75));
+            transition: left 0.28s ease;
+            pointer-events: none;
+        }
+
+        /* Guide Portrait Mood Animations */
+        @keyframes happyBounce { 0%,100%{transform:scale(1)} 40%{transform:scale(1.16) translateY(-4px)} }
+        @keyframes rollWiggle { 0%,100%{transform:rotate(0)} 25%{transform:rotate(-8deg)} 75%{transform:rotate(8deg)} }
+        .mood-happy { animation: happyBounce .55s ease; }
+        .mood-encourage { filter: saturate(0.9); }
+        .mood-roll { animation: rollWiggle .45s ease; }
+
+        /* Modal Panel System (Dark Slate / Amber Theme) */
+        .gp-modal {
+            background: rgba(15, 23, 42, 0.96);
+            border: 3px solid rgba(251, 191, 36, 0.65);
+            border-radius: 26px;
+            color: #f8fafc;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+        }
+        .gp-section {
+            background: rgba(30, 41, 59, 0.75);
+            border: 1px solid rgba(148, 163, 184, 0.28);
+            border-radius: 18px;
+            padding: 12px 14px;
+        }
+        .gp-label {
+            font-size: 11px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: #fde68a;
+        }
+        .ginput {
+            background: rgba(15, 23, 42, 0.9);
+            border: 2px solid rgba(148, 163, 184, 0.4);
+            border-radius: 14px;
+            padding: 8px 12px;
+            color: #fff;
+            outline: none;
+        }
+        .ginput:focus { border-color: #fbbf24; }
+
+        /* Buttons & Chips */
+        .gbtn {
+            font-family: 'Fredoka', sans-serif;
+            font-weight: 700;
+            border-radius: 16px;
+            padding: 10px 18px;
+            cursor: pointer;
+            transition: transform .1s, filter .15s, opacity .15s;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            border: none;
+        }
+        .gbtn:hover:not(:disabled) { filter: brightness(1.07); }
+        .gbtn:active:not(:disabled) { transform: translateY(2px); }
+        .gbtn:disabled { opacity: 0.45; cursor: not-allowed; }
+        .gbtn-gold { background: linear-gradient(135deg, #fbbf24, #f97316); color: #0f172a; box-shadow: 0 4px 0 #b45309; }
+        .gbtn-green { background: linear-gradient(135deg, #10b981, #0d9488); color: #ffffff; box-shadow: 0 4px 0 #065f46; }
+        .gbtn-blue { background: linear-gradient(135deg, #38bdf8, #2563eb); color: #ffffff; box-shadow: 0 4px 0 #1e40af; }
+        .gbtn-slate { background: rgba(51, 65, 85, 0.9); color: #f1f5f9; border: 1px solid rgba(148, 163, 184, 0.4); }
+
+        .gchoice {
+            background: rgba(15, 23, 42, 0.8);
+            border: 2px solid rgba(148, 163, 184, 0.32);
+            border-radius: 16px;
+            padding: 10px;
+            color: #f8fafc;
+            cursor: pointer;
+            transition: border-color .15s, background .15s, transform .1s;
+        }
+        .gchoice:hover { border-color: rgba(251, 191, 36, 0.65); }
+        .gchoice.is-selected {
+            border-color: #34d399;
+            background: rgba(16, 185, 129, 0.22);
+            box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.35);
+        }
+        .gchip {
+            background: rgba(30, 41, 59, 0.85);
+            border: 2px solid rgba(148, 163, 184, 0.35);
+            border-radius: 12px;
+            padding: 6px 12px;
+            font-size: 12px;
+            font-weight: 800;
+            color: #e2e8f0;
+            cursor: pointer;
+        }
+        .gchip.is-selected {
+            background: rgba(16, 185, 129, 0.28);
+            border-color: #34d399;
+            color: #ffffff;
+        }
+
+        .swatch {
+            width: 30px;
+            height: 30px;
+            border-radius: 999px;
+            border: 2px solid rgba(255, 255, 255, 0.7);
+            cursor: pointer;
+            transition: transform .12s;
+        }
+        .swatch.is-selected { transform: scale(1.18); box-shadow: 0 0 0 3px #fbbf24; }
+        .own-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 11px;
+            font-weight: 800;
+            padding: 3px 9px;
+            border-radius: 999px;
+            background: rgba(148, 163, 184, 0.2);
+            color: #e2e8f0;
+        }
+        .gem-wallet {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 12px;
+            font-weight: 800;
+            padding: 4px 10px;
+            border-radius: 999px;
+            background: rgba(251, 191, 36, 0.2);
+            border: 1px solid rgba(251, 191, 36, 0.5);
+            color: #fde68a;
+        }
+
+        /* Shop, Wardrobe, Stickers & Badges */
+        .shop-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            background: rgba(30, 41, 59, 0.78);
+            border: 1px solid rgba(148, 163, 184, 0.3);
+            border-radius: 16px;
+            padding: 10px 12px;
+        }
+        .shop-icon {
+            width: 44px;
+            height: 44px;
+            border-radius: 14px;
+            background: rgba(15, 23, 42, 0.8);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 22px;
+            flex-shrink: 0;
+        }
+        .ward-item {
+            background: rgba(30, 41, 59, 0.8);
+            border: 2px solid rgba(148, 163, 184, 0.28);
+            border-radius: 18px;
+            padding: 12px 8px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+        }
+        .ward-item.is-equipped { border-color: #34d399; background: rgba(16, 185, 129, 0.16); }
+        .ward-preview { font-size: 32px; height: 42px; display: flex; align-items: center; justify-content: center; }
+        .sticker {
+            background: rgba(15, 23, 42, 0.65);
+            border: 2px dashed rgba(148, 163, 184, 0.32);
+            border-radius: 16px;
+            padding: 10px;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+        }
+        .sticker.is-found {
+            background: #fef3c7;
+            border: 2px solid #f59e0b;
+            color: #0f172a;
+        }
+        .sticker-icon { font-size: 26px; }
+        .badge-tile {
+            background: rgba(15, 23, 42, 0.7);
+            border: 1px solid rgba(148, 163, 184, 0.25);
+            border-radius: 14px;
+            padding: 8px 4px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 3px;
+            text-align: center;
+            opacity: 0.55;
+        }
+        .badge-tile.is-earned {
+            opacity: 1;
+            border-color: #fbbf24;
+            background: rgba(251, 191, 36, 0.16);
+        }
+
+        /* Challenge Modal Options & Feedback */
+        .q-opt {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            text-align: left;
+            padding: 12px 14px;
+            border-radius: 16px;
+            background: rgba(30, 41, 59, 0.9);
+            border: 2px solid rgba(148, 163, 184, 0.35);
+            color: #f8fafc;
+            font-weight: 700;
+            font-size: 14px;
+            cursor: pointer;
+            transition: border-color .15s, background .15s, opacity .15s;
+        }
+        .q-opt:hover:not(:disabled) { border-color: #fbbf24; background: rgba(251, 191, 36, 0.14); }
+        .q-opt.is-correct { border-color: #34d399; background: rgba(16, 185, 129, 0.32); color: #ecfdf5; }
+        .q-opt.is-wrong { border-color: #fb7185; background: rgba(244, 63, 94, 0.28); color: #fff1f2; }
+        .q-opt.is-dim { opacity: 0.45; }
+        .q-opt.is-eliminated { opacity: 0.25; text-decoration: line-through; }
+        .q-letter {
+            width: 28px;
+            height: 28px;
+            border-radius: 10px;
+            background: rgba(15, 23, 42, 0.85);
+            border: 1px solid rgba(251, 191, 36, 0.45);
+            color: #fde68a;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Fredoka', sans-serif;
+            font-weight: 700;
+            flex-shrink: 0;
+        }
+        .q-feedback {
+            border-radius: 18px;
+            padding: 12px 14px;
+            font-weight: 700;
+        }
+        .q-feedback.is-correct { background: rgba(16, 185, 129, 0.24); border: 2px solid #34d399; color: #ecfdf5; }
+        .q-feedback.is-wrong { background: rgba(244, 63, 94, 0.22); border: 2px solid #fb7185; color: #fff1f2; }
+        .clue-opt {
+            padding: 8px 10px;
+            border-radius: 12px;
+            background: rgba(15, 23, 42, 0.85);
+            border: 1px solid rgba(129, 140, 248, 0.55);
+            color: #e0e7ff;
+            font-weight: 800;
+            font-size: 13px;
+            cursor: pointer;
+        }
+        .clue-opt:hover:not(:disabled) { background: rgba(79, 70, 229, 0.45); }
+        .clue-opt.is-wrong { opacity: 0.4; border-color: #fb7185; }
+
+        /* Corner 3D Ivory Pip Die */
+        .dice-popup-scene { width: 64px; height: 64px; perspective: 420px; }
+        .dice-popup-cube {
+            width: 100%; height: 100%; position: relative;
+            transform-style: preserve-3d;
+            transition: transform 0.82s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .dice-face {
+            position: absolute; width: 64px; height: 64px; border-radius: 14px;
+            background: radial-gradient(circle at 30% 30%, #ffffff 0%, #fefce8 68%, #d6d3d1 100%);
+            border: 2px solid #cbd5e1;
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.14), 0 4px 12px rgba(0,0,0,0.35);
+            display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr);
+            padding: 8px; backface-visibility: hidden;
+        }
+        .pip {
+            width: 11px; height: 11px; border-radius: 999px;
+            background: radial-gradient(circle at 35% 35%, #475569, #0f172a);
+            place-self: center;
+        }
+        .pip-red { background: radial-gradient(circle at 35% 35%, #f87171, #991b1b); }
+        .face-1 { transform: rotateY(0deg) translateZ(32px); }
+        .face-6 { transform: rotateY(180deg) translateZ(32px); }
+        .face-2 { transform: rotateY(90deg) translateZ(32px); }
+        .face-5 { transform: rotateY(-90deg) translateZ(32px); }
+        .face-3 { transform: rotateX(90deg) translateZ(32px); }
+        .face-4 { transform: rotateX(-90deg) translateZ(32px); }
+
+        @keyframes floatReaction {
+            0% { opacity: 0; transform: translate(-50%, 10px) scale(0.92); }
+            15% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+            85% { opacity: 1; transform: translate(-50%, -4px) scale(1); }
+            100% { opacity: 0; transform: translate(-50%, -14px) scale(0.96); }
+        }
+        .reaction-banner-anim { animation: floatReaction 3.2s ease forwards; }
+    </style>
+</head>
+<body>
+    <!-- ==================== FULL-VIEWPORT 3D WILDERNESS ==================== -->
+    <div id="three-container"></div>
+
+    <!-- ==================== TOP FLOATING HUD BAR ==================== -->
+    <header class="fixed top-0 inset-x-0 z-20 p-2 sm:p-3 pointer-events-none">
+        <div class="max-w-7xl mx-auto flex items-center justify-between gap-2">
+            <!-- Brand & Current Realm -->
+            <div class="hud-glass rounded-2xl px-3 py-1.5 flex items-center gap-2 min-w-0 pointer-events-auto">
+                <span class="text-xl sm:text-2xl shrink-0">🏔️</span>
+                <div class="min-w-0">
+                    <div class="font-display font-bold text-xs sm:text-base text-amber-300 leading-tight truncate">The Riddle Realm Quest</div>
+                    <div id="realm-subtitle" class="text-[10px] sm:text-xs text-emerald-300 font-bold truncate">Realm 1 · Whispering Cedar Valley</div>
+                </div>
+            </div>
+
+            <!-- Single-Row Action Buttons (Narrow-Phone Safe) -->
+            <div class="flex items-center gap-1 sm:gap-1.5 shrink-0 pointer-events-auto flex-nowrap justify-end">
+                <span id="adaptive-tier-badge" class="hidden lg:inline hud-glass text-emerald-200 text-xs font-bold px-2.5 py-1.5 rounded-full">
+                    🎯 Tier 1 · Grade 4
+                </span>
+                <button id="nature-toggle-btn" type="button" onclick="toggleNatureAmbience()" class="hidden sm:inline-flex hud-icon-btn is-off" title="Nature breeze: off">🌲</button>
+                <button id="music-toggle-btn" type="button" onclick="toggleMusic()" class="hidden sm:inline-flex hud-icon-btn is-off" title="Cozy music: off">🎵</button>
+                <button id="sound-toggle-btn" type="button" onclick="toggleSound()" class="hud-icon-btn" title="Sound effects: on">🔊</button>
+                <button type="button" onclick="openBaseCampModal('daily')" class="hud-icon-btn" title="Base Camp & Daily Riddle">🏕️<span class="hidden md:inline ml-1">Camp</span></button>
+                <button type="button" onclick="openFieldGuide()" class="hud-icon-btn relative" title="Field Guide Sticker Book">
+                    🎒<span class="hidden sm:inline ml-1">Guide</span>
+                    <span id="guide-count-badge" class="absolute -top-1.5 -right-1.5 bg-amber-400 text-slate-900 text-[10px] font-extrabold px-1.5 rounded-full">1</span>
+                </button>
+                <button type="button" onclick="openOutfitterModal()" class="hud-icon-btn" title="Trail Outfitter">⛺<span class="hidden sm:inline ml-1">Outfitter</span></button>
+                <button type="button" onclick="openProgressModal()" class="hidden min-[390px]:inline-flex hud-icon-btn" title="Progress & Badges">🏆<span class="hidden xl:inline ml-1">Progress</span></button>
+                <button type="button" onclick="openWardrobe()" class="hud-icon-btn" title="3D Explorer Wardrobe">👕<span class="hidden sm:inline ml-1">Wardrobe</span></button>
+                <button type="button" onclick="openPauseModal()" class="hud-icon-btn !bg-amber-500 !text-slate-950 !border-amber-300" title="Pause">⏸️</button>
+            </div>
+        </div>
+
+        <!-- Secondary Row: Camera, Progress Pills & Player Cards -->
+        <div class="max-w-7xl mx-auto mt-2 flex flex-wrap items-start justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-1.5 pointer-events-auto">
+                <button type="button" onclick="toggleCameraMode()" class="hud-pill text-white hover:bg-slate-800 cursor-pointer">
+                    <span>🗺️</span><span id="camera-mode-label">Trail Map</span>
+                </button>
+                <button type="button" onclick="resetCameraOrbit()" class="hud-pill text-amber-200 hover:bg-slate-800 cursor-pointer" title="Center Camera">🔄 Reset</button>
+                <span id="milestone-progress-pill" class="hud-pill text-emerald-200">Tile 1 / 28</span>
+                <span id="realm-solves-pill" class="hud-pill text-amber-200">🔒 0 / 3 Summit Solves</span>
+            </div>
+
+            <div id="players-hud-bar" class="flex flex-wrap items-center gap-1.5 pointer-events-auto"></div>
+        </div>
+
+        <!-- Online Room Status Banner -->
+        <div id="room-status-banner" class="hidden max-w-2xl mx-auto mt-2 hud-glass rounded-2xl px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs pointer-events-auto">
+            <div class="flex items-center gap-2">
+                <span id="room-connection-dot" class="inline-block w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span>
+                <span class="font-bold">Room: <span id="active-room-code-display" class="font-mono text-amber-300 tracking-wider">----</span></span>
+                <span id="room-connection-text" class="text-slate-300">Connecting...</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+                <span id="room-copied-badge" class="hidden text-emerald-300 font-extrabold">✅ Copied!</span>
+                <button type="button" onclick="copyRoomCode()" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs cursor-pointer">📋 Copy</button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Turn Banner & Floating Reaction Toast -->
+    <div id="turn-banner" class="hidden fixed top-24 left-1/2 -translate-x-1/2 z-30 pointer-events-none">
+        <div id="turn-banner-inner" class="px-5 py-2 rounded-full bg-amber-400 text-slate-950 font-display font-bold text-base sm:text-xl shadow-2xl border-2 border-white">
+            🦉 Explorer's Turn!
+        </div>
+    </div>
+    <div id="reaction-float-toast" class="hidden fixed top-36 left-1/2 z-30 pointer-events-none bg-amber-400 text-slate-950 border-2 border-white px-4 py-1.5 rounded-full font-display font-bold text-xs sm:text-sm shadow-xl whitespace-nowrap">
+        🌟 Great thinking!
+    </div>
+
+    <!-- Far-Right Corner 3D Ivory Pip Die Popup -->
+    <div id="corner-dice-popup" class="hidden fixed top-28 right-3 z-20 bg-slate-950/90 border-2 border-amber-400/80 backdrop-blur-md rounded-2xl p-2.5 shadow-2xl flex flex-col items-center gap-1.5 pointer-events-none">
+        <div class="dice-popup-scene">
+            <div id="css-3d-dice-cube" class="dice-popup-cube">
+                <div class="dice-face face-1"><span></span><span></span><span></span><span></span><span class="pip pip-red"></span><span></span><span></span><span></span><span></span></div>
+                <div class="dice-face face-6"><span class="pip"></span><span></span><span class="pip"></span><span class="pip"></span><span></span><span class="pip"></span><span class="pip"></span><span></span><span class="pip"></span></div>
+                <div class="dice-face face-2"><span class="pip"></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span class="pip"></span></div>
+                <div class="dice-face face-5"><span class="pip"></span><span></span><span class="pip"></span><span></span><span class="pip"></span><span></span><span class="pip"></span><span></span><span class="pip"></span></div>
+                <div class="dice-face face-3"><span class="pip"></span><span></span><span></span><span></span><span class="pip"></span><span></span><span></span><span></span><span class="pip"></span></div>
+                <div class="dice-face face-4"><span class="pip"></span><span></span><span class="pip"></span><span></span><span></span><span></span><span class="pip"></span><span></span><span class="pip"></span></div>
+            </div>
+        </div>
+        <span id="popup-dice-label" class="text-[11px] font-extrabold text-amber-300">Rolling...</span>
+    </div>
+
+    <!-- ==================== BOTTOM FLOATING TURN ACTION BAR ==================== -->
+    <footer class="fixed bottom-0 inset-x-0 z-20 p-2 sm:p-3 pointer-events-none">
+        <div class="max-w-4xl mx-auto hud-glass rounded-3xl px-3 py-2.5 sm:px-4 sm:py-3 space-y-2 pointer-events-auto relative">
+            <!-- Preset Cheer Popover -->
+            <div id="cheer-popover" class="hidden absolute bottom-full left-3 mb-2 z-30 gp-modal p-2.5 w-64 space-y-1.5">
+                <div class="flex items-center justify-between px-1 pb-1 border-b border-slate-700">
+                    <span class="text-[11px] font-extrabold text-amber-300 uppercase">💬 Trail Cheers</span>
+                    <button type="button" onclick="toggleCheerPopover()" class="text-xs text-slate-300 font-bold cursor-pointer">✕</button>
+                </div>
+                <div class="grid grid-cols-2 gap-1.5">
+                    <button type="button" onclick="sendPresetReaction('🌟 Great thinking!')" class="gchip !text-left !text-[11px]">🌟 Great thinking!</button>
+                    <button type="button" onclick="sendPresetReaction('💡 Check the clue!')" class="gchip !text-left !text-[11px]">💡 Check the clue!</button>
+                    <button type="button" onclick="sendPresetReaction('🎲 Awesome roll!')" class="gchip !text-left !text-[11px]">🎲 Awesome roll!</button>
+                    <button type="button" onclick="sendPresetReaction('🧭 Your turn!')" class="gchip !text-left !text-[11px]">🧭 Your turn!</button>
+                </div>
+            </div>
+
+            <!-- 28-Tile Trail Progress Strip -->
+            <div id="trail-progress" class="px-1"></div>
+
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                    <div id="guide-portrait-box" class="w-11 h-11 rounded-2xl bg-gradient-to-br from-amber-300 to-emerald-500 flex items-center justify-center text-2xl shrink-0 shadow-md border-2 border-white/70">
+                        <span id="guide-avatar">🦉</span>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span id="turn-indicator-text" class="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 font-extrabold text-[11px]">🦉 Explorer's Turn</span>
+                            <span id="coop-role-badge" class="hidden px-2 py-0.5 rounded-full bg-teal-500/30 border border-teal-300/60 text-teal-100 font-extrabold text-[10px]">📖 Reader</span>
+                            <span id="momentum-badge" class="hidden px-2 py-0.5 rounded-full bg-orange-500/30 border border-orange-300/60 text-orange-100 font-extrabold text-[10px]">🔥 +1 Stride</span>
+                            <button type="button" onclick="toggleCheerPopover()" class="px-2 py-0.5 rounded-full bg-slate-800 hover:bg-slate-700 border border-amber-400/40 text-amber-200 font-bold text-[10px] cursor-pointer">💬 Cheer</button>
+                            <span id="action-prompt-title" class="font-display font-bold text-xs sm:text-sm text-white truncate">Ready to hike!</span>
+                        </div>
+                        <p id="world-event-toast" class="text-[11px] sm:text-xs text-emerald-200 leading-snug line-clamp-2 mt-0.5">
+                            Tap Roll Trail Dice to move, or tap any animal, tree, or stone in the 3D valley!
+                        </p>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-between sm:justify-end gap-2 shrink-0">
+                    <div class="bg-slate-900/90 border border-slate-600 rounded-xl px-2.5 py-1 text-center">
+                        <div class="text-[9px] uppercase tracking-wider text-slate-400 font-bold">Roll</div>
+                        <div id="dice-result-badge" class="font-display text-base font-extrabold text-amber-300 leading-none">-</div>
+                    </div>
+                    <button id="roll-dice-btn" type="button" onclick="handleRollDice()" class="gbtn gbtn-gold flex-1 sm:flex-initial text-sm sm:text-base !py-2.5 !px-5">
+                        🎲 Roll Trail Dice
+                    </button>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <!-- ==================== 2D TOP-DOWN TRAIL MAP OVERLAY ==================== -->
+    <div id="valley-map-overlay" class="hidden fixed inset-0 z-30 bg-slate-950/92 backdrop-blur-md p-3 sm:p-6 flex flex-col justify-between overflow-y-auto">
+        <div class="max-w-4xl w-full mx-auto flex flex-wrap items-center justify-between gap-2 border-b border-slate-700 pb-3">
+            <div>
+                <h3 class="font-display text-lg sm:text-2xl font-bold text-amber-300">🗺️ Trail Map — <span id="map-realm-title">Whispering Cedar Valley</span></h3>
+                <p class="text-xs text-emerald-200">Tap any stone to inspect · <span id="map-remaining-label" class="font-bold text-amber-200">27 tiles left</span></p>
+            </div>
+            <button type="button" onclick="toggleCameraMode()" class="gbtn gbtn-green !py-2 !px-4 text-xs sm:text-sm">🌲 Back to 3D Trail</button>
+        </div>
+        <div id="valley-map-grid" class="max-w-4xl w-full mx-auto grid grid-cols-7 gap-1.5 sm:gap-2.5 my-auto py-3"></div>
+        <div class="max-w-4xl w-full mx-auto gp-section flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex flex-wrap gap-2 font-bold">
+                <span class="text-emerald-300">⛺ Base Camp</span>
+                <span class="text-sky-300">💎 Quartz</span>
+                <span class="text-teal-300">🔀 Fork</span>
+                <span class="text-purple-300">🌿 Landmark</span>
+                <span class="text-rose-300">⚠️ Gravel</span>
+                <span class="text-amber-300">🏔️ Summit</span>
+            </div>
+            <div id="map-stone-inspector" class="font-bold text-amber-200">Tap any stone above to inspect!</div>
+        </div>
+    </div>
+
+    <!-- ==================== HOME SCREEN OVERLAY ==================== -->
+    <div id="home-overlay" class="fixed inset-0 z-40 bg-slate-950/55 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-3 sm:p-5 overflow-y-auto">
+        <div class="gp-modal max-w-lg w-full p-5 sm:p-6 space-y-4 my-auto">
+            <div class="flex items-center gap-3.5">
+                <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-br from-amber-400 to-emerald-500 text-slate-950 text-3xl sm:text-4xl flex items-center justify-center shadow-lg shrink-0">🦉</div>
+                <div>
+                    <h1 class="font-display text-2xl sm:text-3xl font-bold text-white leading-tight">The Riddle Realm Quest 3D</h1>
+                    <p class="text-xs sm:text-sm text-emerald-200 mt-0.5">Hike the 3D wilderness, explore 20 trail landmarks, and solve Ontario Grades 1–12 puzzles!</p>
+                </div>
+            </div>
+
+            <div class="space-y-2.5">
+                <button id="rejoin-saved-btn" type="button" onclick="rejoinSavedOnlineExpedition()" class="hidden gbtn gbtn-blue w-full text-sm sm:text-base">
+                    📡 Rejoin Room <span id="saved-room-code-label" class="font-mono">----</span>
+                </button>
+                <button id="continue-saved-btn" type="button" onclick="resumeSavedExpedition()" class="hidden gbtn gbtn-gold w-full text-sm sm:text-base">
+                    ▶️ Continue Saved (<span id="saved-summary-label">Tile 1</span>)
+                </button>
+                <button type="button" onclick="quickStartPlayFirst()" class="gbtn gbtn-green w-full text-base sm:text-lg">
+                    🌲 Start Exploring!
+                </button>
+                <div class="grid grid-cols-2 gap-2">
+                    <button type="button" onclick="openSetupModalSafe(false)" class="gbtn gbtn-slate text-xs sm:text-sm !py-2.5">
+                        ⚙️ Players, Grade &amp; Mode
+                    </button>
+                    <button type="button" onclick="openQuickJoinRoom()" class="gbtn gbtn-slate !border-sky-400/50 text-sky-200 text-xs sm:text-sm !py-2.5">
+                        🚪 Join Room
+                    </button>
+                </div>
+            </div>
+
+            <p class="text-[11px] text-slate-300/90 text-center pt-1 border-t border-slate-700/80">
+                🔒 Kid-Safe &amp; Privacy-First: No accounts, no ads, no tracking — all progress stays on this device.
+            </p>
+        </div>
+    </div>
+
+    <!-- ==================== 3-STEP EXPEDITION SETUP MODAL ==================== -->
+    <div id="setup-modal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+        <div class="gp-modal max-w-2xl w-full p-4 sm:p-6 space-y-4 my-auto max-h-[92vh] overflow-y-auto">
+            <div class="flex items-start justify-between gap-2">
+                <div>
+                    <h2 class="font-display text-xl sm:text-2xl font-bold text-amber-300">Customize Expedition</h2>
+                    <p class="text-xs text-slate-300">Choose age band, curriculum track, mode, and explorers.</p>
+                </div>
+                <button type="button" onclick="closeSetupModalSafely()" class="gchip">✕ Close</button>
+            </div>
+
+            <!-- Collapsible Trail Rules -->
+            <div class="gp-section !p-0 overflow-hidden">
+                <button type="button" onclick="toggleHowToPlay()" class="w-full px-3.5 py-2.5 flex items-center justify-between text-left font-display font-bold text-emerald-200 text-xs sm:text-sm cursor-pointer">
+                    <span>📜 Trail Signs &amp; Rules</span>
+                    <span id="howto-chevron">▾</span>
+                </button>
+                <div id="howto-panel" class="hidden px-3.5 pb-3 pt-1 text-xs text-slate-200 space-y-1 border-t border-slate-700">
+                    <p>• <strong>Trail Stones &amp; 20 Landmarks:</strong> Solve Ontario reading, math, science, atlas, and faith puzzles for gems &amp; Field Guide stickers.</p>
+                    <p>• <strong>🎟️ Gem Run Tickets:</strong> Every 3 correct answers earns 1 bankable Trail Run ticket!</p>
+                    <p>• <strong>🔀 Trail Forks:</strong> Take the High Ridge Shortcut (+4 tiles), Main Valley (+15 💎), or a 2–3 stone Scenic Side Trail!</p>
+                    <p>• <strong>🏔️ Summit Peak:</strong> Solve at least 3 questions in the realm to unlock Summit Peak.</p>
+                </div>
+            </div>
+
+            <!-- STEP 1: Age, Track & Mode -->
+            <div id="setup-step-1" class="space-y-3.5">
+                <div>
+                    <div class="gp-label mb-1.5">1. Explorer Age Band</div>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button type="button" id="age-btn-6-8" onclick="selectAgeBand('6-8')" class="gchoice text-center">
+                            <div class="font-display font-bold text-sm">6–8 yrs</div>
+                            <div class="text-[11px] text-slate-300">Grades 1–3</div>
+                        </button>
+                        <button type="button" id="age-btn-9-11" onclick="selectAgeBand('9-11')" class="gchoice is-selected text-center">
+                            <div class="font-display font-bold text-sm">9–11 yrs</div>
+                            <div class="text-[11px] text-slate-300">Grades 4–6</div>
+                        </button>
+                        <button type="button" id="age-btn-12+" onclick="selectAgeBand('12+')" class="gchoice text-center">
+                            <div class="font-display font-bold text-sm">12+ yrs</div>
+                            <div class="text-[11px] text-slate-300">Grades 7–12</div>
+                        </button>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="gp-label mb-1.5">2. Ontario Curriculum Track</div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button type="button" id="setup-track-all" onclick="setCurriculumTrack('all')" class="gchoice is-selected text-left">
+                            <div class="font-display font-bold text-xs sm:text-sm">✝️ Public + Catholic</div>
+                            <div class="text-[10px] text-slate-300">All subjects + Faith &amp; Family Life</div>
+                        </button>
+                        <button type="button" id="setup-track-public" onclick="setCurriculumTrack('public')" class="gchoice text-left">
+                            <div class="font-display font-bold text-xs sm:text-sm">🍁 Ontario Public Only</div>
+                            <div class="text-[10px] text-slate-300">Language, Math, Science &amp; Geography</div>
+                        </button>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="gp-label mb-1.5">3. Expedition Mode</div>
+                    <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                        <button type="button" id="mode-btn-solo" onclick="selectGameMode('solo')" class="gchoice is-selected text-left">
+                            <div class="text-lg">🧭</div><div class="font-display font-bold text-xs">Solo</div>
+                        </button>
+                        <button type="button" id="mode-btn-vs" onclick="selectGameMode('vs')" class="gchoice text-left">
+                            <div class="text-lg">⚔️</div><div class="font-display font-bold text-xs">VS Friends</div>
+                        </button>
+                        <button type="button" id="mode-btn-race" onclick="selectGameMode('race')" class="gchoice text-left">
+                            <div class="text-lg">🏁</div><div class="font-display font-bold text-xs">Race</div>
+                        </button>
+                        <button type="button" id="mode-btn-class" onclick="selectGameMode('class')" class="gchoice text-left">
+                            <div class="text-lg">🏫</div><div class="font-display font-bold text-xs">Class</div>
+                        </button>
+                        <button type="button" id="mode-btn-team" onclick="selectGameMode('team')" class="gchoice text-left col-span-2 sm:col-span-1">
+                            <div class="text-lg">🤝</div><div class="font-display font-bold text-xs">Team Co-op</div>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="flex justify-end pt-1">
+                    <button id="step-1-next-btn" type="button" onclick="goFromModeStep()" class="gbtn gbtn-green w-full sm:w-auto">Next: Choose Explorer →</button>
+                </div>
+            </div>
+
+            <!-- STEP 2: One Device vs Two Devices -->
+            <div id="setup-step-2" class="hidden space-y-3.5">
+                <div class="flex items-center justify-between">
+                    <div class="gp-label">How are you playing?</div>
+                    <button type="button" onclick="backToStep1()" class="text-xs font-bold text-amber-300 hover:underline cursor-pointer">← Back</button>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <button type="button" id="link-same" onclick="setDeviceLink('same')" class="gchoice is-selected text-left p-3.5">
+                        <div class="text-2xl mb-1">📱</div>
+                        <div class="font-display font-bold text-sm sm:text-base">One Device — Pass &amp; Play</div>
+                        <div class="text-xs text-slate-300 mt-0.5">2–4 explorers take turns on this same screen.</div>
+                    </button>
+                    <button type="button" id="link-cross" onclick="setDeviceLink('cross')" class="gchoice text-left p-3.5">
+                        <div class="text-2xl mb-1">📡</div>
+                        <div class="font-display font-bold text-sm sm:text-base">Two Devices — Own Screens</div>
+                        <div class="text-xs text-slate-300 mt-0.5">Each explorer plays on their own phone or tablet via Room Code.</div>
+                    </button>
+                </div>
+
+                <div id="same-device-box" class="gp-section flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-xs font-bold text-slate-200">How many explorers?</span>
+                    <div class="flex gap-1.5">
+                        <button type="button" id="cnt-2" onclick="setLocalCount(2)" class="gchip is-selected">2 Players</button>
+                        <button type="button" id="cnt-3" onclick="setLocalCount(3)" class="gchip">3 Players</button>
+                        <button type="button" id="cnt-4" onclick="setLocalCount(4)" class="gchip">4 Players</button>
+                    </div>
+                </div>
+
+                <div id="cross-device-box" class="hidden gp-section space-y-2.5">
+                    <div class="grid grid-cols-2 gap-2">
+                        <button type="button" id="online-role-host" onclick="setOnlineRole('host')" class="gchip is-selected">🏠 Host Room</button>
+                        <button type="button" id="online-role-join" onclick="setOnlineRole('join')" class="gchip">🚪 Join Room</button>
+                    </div>
+                    <div>
+                        <div class="gp-label mb-1">Room Code</div>
+                        <div class="flex gap-2">
+                            <input type="text" id="room-code-input" maxlength="16" placeholder="e.g. MAPLE-HAWK-42" class="ginput flex-1 font-mono font-bold uppercase tracking-wider text-sm">
+                            <button type="button" id="random-code-btn" onclick="randomizeRoomCode()" class="gchip">🎲 New</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex justify-end">
+                    <button type="button" onclick="goToExplorerCustomization()" class="gbtn gbtn-green w-full sm:w-auto">Next: Customize Explorer →</button>
+                </div>
+            </div>
+
+            <!-- STEP 3: Customize Explorers -->
+            <div id="setup-step-3" class="hidden space-y-3.5">
+                <div class="flex items-center justify-between">
+                    <div class="gp-label">Customize Explorer(s)</div>
+                    <button type="button" onclick="backFromExplorersStep()" class="text-xs font-bold text-amber-300 hover:underline cursor-pointer">← Back</button>
+                </div>
+                <div id="setup-summary-line" class="gp-section text-xs font-bold text-emerald-200"></div>
+                <div id="explorer-editors-container" class="space-y-2.5 max-h-[45vh] overflow-y-auto pr-1"></div>
+                <button type="button" onclick="startExpedition()" class="gbtn gbtn-gold w-full text-base sm:text-lg">🚀 Launch Expedition!</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== TWO-DEVICE LOBBY & DISCONNECT MODALS ==================== -->
+    <div id="multiplayer-lobby-modal" class="hidden fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="gp-modal max-w-md w-full p-5 sm:p-6 space-y-4">
+            <div class="flex items-start justify-between">
+                <div>
+                    <div class="gp-label">📡 Two-Device Expedition Room</div>
+                    <h3 class="font-display text-xl font-bold text-white">Gather Your Explorers</h3>
+                </div>
+                <button type="button" onclick="cancelLobbyToSetup()" class="gchip">✕ Cancel</button>
+            </div>
+            <div class="gp-section flex items-center justify-between gap-2">
+                <div>
+                    <div class="text-[10px] uppercase font-extrabold text-slate-300">Room Code</div>
+                    <div id="lobby-room-code" class="font-mono text-xl sm:text-2xl font-extrabold text-amber-300 tracking-wider">----</div>
+                </div>
+                <button type="button" onclick="copyRoomCode()" class="gbtn gbtn-gold !py-2 !px-3 text-xs">📋 Copy</button>
+            </div>
+            <p id="lobby-status-line" class="text-xs text-emerald-300 font-bold">Opening room…</p>
+            <div id="lobby-error-box" class="hidden gp-section !border-rose-400/60 space-y-2 text-xs text-rose-200">
+                <div>Couldn't reach the room signal right now. Check Wi-Fi and try again, or switch to one device!</div>
+                <div class="flex gap-2">
+                    <button type="button" onclick="retryLobbyConnection()" class="gbtn gbtn-blue !py-1.5 !px-3 text-xs flex-1">🔄 Retry</button>
+                    <button type="button" onclick="continueOnOneDeviceFromLobby()" class="gbtn gbtn-slate !py-1.5 !px-3 text-xs flex-1">📱 One Device</button>
+                </div>
+            </div>
+            <div id="lobby-players-list" class="space-y-2 max-h-48 overflow-y-auto"></div>
+            <p id="lobby-joiner-wait-note" class="hidden text-center text-xs font-bold text-sky-200">✅ You're in! Waiting for the Host to press Start…</p>
+            <button id="lobby-host-start-btn" type="button" onclick="hostLaunchCrossDeviceExpedition()" disabled class="gbtn gbtn-gold w-full">⏳ Waiting for your partner to join…</button>
+        </div>
+    </div>
+
+    <div id="disconnect-recovery-modal" class="hidden fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="gp-modal max-w-md w-full p-5 sm:p-6 space-y-4 text-center">
+            <div class="text-4xl">📡</div>
+            <h3 class="font-display text-xl font-bold text-amber-300">Trail Radio Signal Lost</h3>
+            <p class="text-xs sm:text-sm text-slate-200">Lost connection to Room <span id="disconnect-room-label" class="font-mono font-bold text-amber-300">----</span>. Your progress is safe!</p>
+            <div class="space-y-2">
+                <button type="button" onclick="retryCrossDeviceConnection()" class="gbtn gbtn-blue w-full">🔄 Retry Connection</button>
+                <button type="button" onclick="fallbackToPassAndPlay()" class="gbtn gbtn-green w-full text-sm">📱 Continue on One Device</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== UNSKIPPABLE CHALLENGE MODAL ==================== -->
+    <div id="challenge-modal" class="hidden fixed inset-0 z-50 bg-slate-950/88 backdrop-blur-md flex items-center justify-center p-2.5 sm:p-4 overflow-y-auto">
+        <div id="challenge-card" class="gp-modal max-w-xl w-full p-4 sm:p-6 space-y-3 my-auto max-h-[94vh] overflow-y-auto">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                    <span id="challenge-cat-icon" class="text-xl">🧭</span>
+                    <span id="challenge-badge" class="text-xs font-extrabold uppercase tracking-wider text-amber-300 truncate">Trail Puzzle</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <button id="double-stakes-btn" type="button" onclick="activateDoubleStakesChallenge()" class="px-2.5 py-1 rounded-full bg-orange-500/25 hover:bg-orange-500/40 border border-orange-400 text-orange-200 font-extrabold text-[11px] cursor-pointer">🔥 2× Stakes</button>
+                    <span id="challenge-reward-badge" class="gem-wallet">💎 +13 Gems</span>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-300 font-bold">
+                <span id="challenge-curriculum">📘 Ontario Curriculum</span>
+                <div class="flex items-center gap-2">
+                    <span id="reader-role-prompt" class="hidden text-teal-300 font-extrabold">📖 Reader Role: Hint Unlocked!</span>
+                    <button type="button" onclick="readQuestionAloud()" class="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-sky-200 text-[11px] font-bold cursor-pointer">🔊 Read Aloud</button>
+                </div>
+            </div>
+
+            <div id="challenge-passage-wrap" class="hidden bg-amber-50/10 border border-amber-300/40 rounded-2xl p-3">
+                <p id="challenge-passage-text" class="text-sm text-amber-100 leading-relaxed font-semibold"></p>
+            </div>
+
+            <div class="gp-section">
+                <p id="challenge-question-text" class="font-display font-bold text-base sm:text-lg text-white leading-snug">Question loads here…</p>
+            </div>
+
+            <!-- Clue Lock Section -->
+            <div class="gp-section !bg-indigo-950/60 !border-indigo-400/40 space-y-2">
+                <div id="clue-locked-view" class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-xs font-bold text-indigo-200">Need a hint? Solve a quick warm-up lock!</span>
+                    <button type="button" onclick="openClueLock()" class="gchip !border-indigo-400 !text-indigo-100">🔐 Earn Clue</button>
+                </div>
+                <div id="clue-mini-puzzle" class="hidden space-y-2">
+                    <p id="clue-lock-question" class="text-xs font-extrabold text-indigo-200"></p>
+                    <div id="clue-lock-options" class="grid grid-cols-4 gap-1.5"></div>
+                </div>
+                <div id="clue-unlocked-view" class="hidden text-xs sm:text-sm font-bold text-amber-200">
+                    💡 <span id="challenge-clue-text"></span>
+                </div>
+            </div>
+
+            <div id="challenge-options-grid" class="grid grid-cols-1 gap-2"></div>
+            <div id="challenge-feedback" class="hidden"></div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-700">
+                <button type="button" id="use-spyglass-btn" onclick="useSpyglass()" class="gchip !border-sky-400/50 !text-sky-200 disabled:opacity-40">
+                    🔭 Spyglass (<span id="spyglass-count">0</span>)
+                </button>
+                <div class="flex flex-wrap gap-2 ml-auto">
+                    <button type="button" id="challenge-alt-reward-btn" onclick="claimRopeBridgeShortcut()" class="hidden gbtn gbtn-gold !py-2 !px-4 text-xs sm:text-sm">🌉 Cross Bridge (+2 Stones)</button>
+                    <button type="button" id="challenge-continue-btn" onclick="closeChallengeAndContinue()" class="hidden gbtn gbtn-green !py-2 !px-5 text-sm">Continue Trail →</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== TRAIL FORK MODAL (WITH OPTIONAL SIDE TRAIL) ==================== -->
+    <div id="fork-modal" class="hidden fixed inset-0 z-50 bg-slate-950/88 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="gp-modal max-w-lg w-full p-5 sm:p-6 space-y-4">
+            <div class="text-center">
+                <div class="text-4xl">🔀</div>
+                <h3 class="font-display text-2xl font-bold text-amber-300 mt-1">Trail Fork Ahead!</h3>
+                <p class="text-xs sm:text-sm text-slate-300 mt-1">Choose your path across the wilderness:</p>
+            </div>
+            <div class="space-y-2.5">
+                <button type="button" onclick="chooseTrailFork('shortcut')" class="gchoice w-full text-left p-3.5">
+                    <div class="flex items-center justify-between"><span class="font-display font-bold text-amber-300">⚡ High Ridge Shortcut (+4 Tiles)</span><span class="own-pill">Solve to Cross</span></div>
+                    <p class="text-xs text-slate-300 mt-1">Solve a trail puzzle to leap +4 stones ahead!</p>
+                </button>
+                <button type="button" onclick="chooseTrailFork('valley')" class="gchoice w-full text-left p-3.5">
+                    <div class="flex items-center justify-between"><span class="font-display font-bold text-emerald-300">🌲 Main Valley Path (+15 💎)</span><span class="own-pill">Ecology Check</span></div>
+                    <p class="text-xs text-slate-300 mt-1">Hike along the river and solve an ecology puzzle for +15 Gems.</p>
+                </button>
+                <button id="fork-sidetrail-btn" type="button" onclick="chooseTrailFork('sidetrail')" class="hidden gchoice !border-purple-400/60 w-full text-left p-3.5">
+                    <div class="flex items-center justify-between"><span class="font-display font-bold text-purple-200"><span id="fork-sidetrail-icons">🌿</span> Scenic Side Trail</span><span id="fork-sidetrail-tag" class="own-pill !bg-purple-500/25 !text-purple-200">🌿 2-Stone Detour</span></div>
+                    <p id="fork-sidetrail-desc" class="text-xs text-slate-300 mt-1">Explore landmark stones off the main trail and rejoin ahead!</p>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== GEM RUN OFFER & FULLSCREEN SIDE-GAME MODALS ==================== -->
+    <div id="gem-run-offer-modal" class="hidden fixed inset-0 z-50 bg-slate-950/88 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="gp-modal max-w-md w-full p-5 sm:p-6 space-y-4 text-center">
+            <div class="text-5xl">🎟️🏃‍♂️💎</div>
+            <h3 class="font-display text-2xl font-bold text-amber-300">Gem Run Ticket Ready!</h3>
+            <p id="gem-run-offer-sub" class="text-sm text-emerald-200 font-bold">You earned a Trail Run Ticket!</p>
+            <div class="gp-section text-xs text-slate-200 space-y-1">
+                <div>Tickets Available: <strong id="gem-run-ticket-count" class="text-amber-300 text-sm">1</strong> (never expire!)</div>
+                <div>Tap/Space to <strong>Jump</strong> · Hold in mid-air to <strong>Glide</strong> · Bounce off 🍄 Mushrooms for ⭐ Stars!</div>
+            </div>
+            <div class="space-y-2">
+                <button type="button" onclick="startGemRunFromOffer()" class="gbtn gbtn-gold w-full text-base">🏃 Start 35s Gem Run!</button>
+                <button type="button" onclick="declineGemRunOffer()" class="gbtn gbtn-slate w-full text-xs">Save Ticket for Later</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="gem-run-modal" class="hidden fixed inset-0 z-50 bg-slate-950 flex flex-col">
+        <div class="fixed top-0 inset-x-0 z-10 p-3 flex items-center justify-between gap-2 pointer-events-none">
+            <div class="flex items-center gap-2 pointer-events-auto">
+                <span id="gem-run-player-pill" class="hud-pill text-white">🦉 Explorer</span>
+                <span class="hud-pill text-sky-200">💎 <span id="gem-run-gems-lbl">0</span></span>
+                <span class="hud-pill text-amber-200">⭐ <span id="gem-run-stars-lbl">0 / 3</span></span>
+            </div>
+            <div class="hidden sm:block flex-1 max-w-xs h-3 bg-slate-900/80 border border-white/30 rounded-full overflow-hidden">
+                <div id="gem-run-progress-fill" class="h-full bg-gradient-to-r from-emerald-400 to-amber-300" style="width:0%"></div>
+            </div>
+            <button type="button" onclick="finishGemRunEarly()" class="hud-icon-btn pointer-events-auto">🏕️ Finish</button>
+        </div>
+        <canvas id="gem-run-canvas" class="w-full h-full block touch-none"></canvas>
+        <div id="gem-run-results" class="hidden fixed inset-0 z-20 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+            <div class="gp-modal max-w-md w-full p-6 text-center space-y-4">
+                <div class="text-5xl">🏕️🎉</div>
+                <h3 class="font-display text-2xl font-bold text-amber-300">Gem Run Complete!</h3>
+                <p id="gem-run-haul-text" class="text-base font-bold text-white">You collected gems and stars!</p>
+                <div id="gem-run-star-prize" class="hidden gp-section !border-amber-400/60"></div>
+                <button type="button" onclick="closeGemRunResults()" class="gbtn gbtn-green w-full text-base">Back to the 3D Trail →</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== SUMMIT VICTORY & EXPLORER PASS MODALS ==================== -->
+    <div id="victory-modal" class="hidden fixed inset-0 z-50 bg-slate-950/88 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
+        <div class="gp-modal max-w-lg w-full p-5 sm:p-6 space-y-4 text-center my-auto">
+            <div class="text-5xl">🏔️🎉</div>
+            <h3 id="victory-title" class="font-display text-2xl sm:text-3xl font-bold text-amber-300">Summit Reached!</h3>
+            <p id="victory-subtitle" class="text-sm font-bold text-emerald-200"></p>
+            <div class="gp-section text-left space-y-1.5">
+                <div class="gp-label">🌟 Explorer's Principle: <span id="lesson-title"></span></div>
+                <p id="lesson-quote" class="text-sm font-bold text-white italic"></p>
+                <p id="lesson-story" class="text-xs text-slate-300"></p>
+                <div id="lesson-ocsge" class="text-[11px] font-bold text-emerald-300"></div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-left">
+                <button type="button" onclick="advanceToNextRealm('gorge')" class="gbtn gbtn-gold flex-col !items-start !p-3.5">
+                    <span class="text-sm">🏜️ Canyon &amp; Gorge Route</span>
+                    <span class="text-[11px] font-semibold opacity-90">+10 Bonus Gems</span>
+                </button>
+                <button type="button" onclick="advanceToNextRealm('coast')" class="gbtn gbtn-green flex-col !items-start !p-3.5">
+                    <span class="text-sm">🌊 Coast &amp; Canopy Route</span>
+                    <span class="text-[11px] font-semibold opacity-90">+1 Free Spyglass</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="explorer-pass-modal" class="hidden fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="gp-modal max-w-md w-full p-6 space-y-4 text-center">
+            <div class="text-4xl">🧭🔑</div>
+            <h3 class="font-display text-2xl font-bold text-amber-300">Explorer Pass Unlock</h3>
+            <p class="text-xs text-slate-300">Ask a parent or teacher to enter the Explorer Pass Code to unlock Realms 2–32.</p>
+            <input type="text" id="explorer-pass-input" maxlength="16" placeholder="Pass Code" class="ginput w-full text-center font-mono font-bold uppercase tracking-widest">
+            <p id="explorer-pass-feedback" class="hidden text-xs font-bold"></p>
+            <div class="flex gap-2">
+                <button type="button" onclick="replayRealmOneFree()" class="gbtn gbtn-slate flex-1 text-xs">Replay Realm 1</button>
+                <button type="button" onclick="submitExplorerPassCode()" class="gbtn gbtn-gold flex-1 text-xs">🔓 Unlock</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== BASE CAMP, FIELD GUIDE, WARDROBE, OUTFITTER, UPGRADES, PROGRESS, PAUSE, PARENT, CERTIFICATE ==================== -->
+    <div id="base-camp-modal" class="hidden fixed inset-0 z-50 bg-slate-950/88 backdrop-blur-md flex items-center justify-center p-3 sm:p-4">
+        <div class="gp-modal max-w-2xl w-full p-4 sm:p-6 space-y-3.5 max-h-[90vh] flex flex-col">
+            <div class="flex items-center justify-between">
+                <div><h3 class="font-display text-xl font-bold text-amber-300">🏕️ Base Camp</h3><p class="text-xs text-emerald-200">Daily Riddle, Native Garden &amp; Outdoor Spotting Log</p></div>
+                <button type="button" onclick="closeModal('base-camp-modal')" class="gchip">✕ Close</button>
+            </div>
+            <div class="grid grid-cols-3 gap-1.5">
+                <button type="button" id="camp-tab-daily" onclick="switchBaseCampTab('daily')" class="gchip is-selected">📅 Daily Riddle</button>
+                <button type="button" id="camp-tab-garden" onclick="switchBaseCampTab('garden')" class="gchip">🌱 Garden</button>
+                <button type="button" id="camp-tab-spotting" onclick="switchBaseCampTab('spotting')" class="gchip">🐾 Spotting</button>
+            </div>
+            <div id="base-camp-content" class="overflow-y-auto pr-1 flex-1 space-y-3"></div>
+        </div>
+    </div>
+
+    <div id="guide-modal" class="hidden fixed inset-0 z-50 bg-slate-950/88 backdrop-blur-md flex items-center justify-center p-3 sm:p-4">
+        <div class="gp-modal max-w-3xl w-full p-4 sm:p-6 space-y-3.5 max-h-[90vh] flex flex-col">
+            <div class="flex items-start justify-between gap-2">
+                <div>
+                    <h3 class="font-display text-xl sm:text-2xl font-bold text-amber-300">🎒 Explorer's Field Guide</h3>
+                    <p id="guide-total-progress" class="text-xs font-bold text-emerald-200">1 of 16 Discovered</p>
+                </div>
+                <button type="button" onclick="closeModal('guide-modal')" class="gchip">✕ Close</button>
+            </div>
+            <div id="field-guide-grid" class="overflow-y-auto pr-1 flex-1 space-y-3"></div>
+        </div>
+    </div>
+
+    <div id="wardrobe-modal" class="hidden fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-sm flex items-end sm:items-center justify-center p-3 sm:p-4">
+        <div class="gp-modal max-w-xl w-full p-4 sm:p-5 space-y-3 max-h-[85vh] flex flex-col">
+            <div class="flex items-center justify-between">
+                <div><h3 class="font-display text-xl font-bold text-amber-300">👕 3D Explorer Wardrobe</h3><p id="wardrobe-owner" class="text-xs text-emerald-200 font-bold">Explorer's look</p></div>
+                <div class="flex items-center gap-2"><span class="gem-wallet">💎 <span id="wardrobe-gem-balance">0</span></span><button type="button" onclick="closeWardrobe()" class="gchip">✕ Close</button></div>
+            </div>
+            <div id="wardrobe-tabs" class="flex gap-2"></div>
+            <div id="wardrobe-list" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 overflow-y-auto pr-1"></div>
+        </div>
+    </div>
+
+    <div id="outfitter-modal" class="hidden fixed inset-0 z-50 bg-slate-950/88 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="gp-modal max-w-lg w-full p-5 sm:p-6 space-y-4">
+            <div class="flex items-center justify-between">
+                <div><h3 class="font-display text-xl font-bold text-amber-300">⛺ Trail Outfitter</h3><p id="outfitter-discount-note" class="text-xs text-emerald-200">Single-use trail supplies.</p></div>
+                <button type="button" onclick="closeModal('outfitter-modal')" class="gchip">✕ Close</button>
+            </div>
+            <div class="space-y-2.5">
+                <div class="shop-row"><div class="shop-icon">⛑️</div><div class="flex-1"><div class="font-display font-bold text-white text-sm">Safety Helmet <span class="own-pill">Owned: <span id="owned-helmet-cnt">0</span></span></div><div class="text-xs text-slate-300">Blocks 1 slide-back on gravel or wrong answers.</div></div><button type="button" onclick="buyGear('helmet', 15)" class="gbtn gbtn-gold !py-2 !px-3 text-xs"><span id="cost-helmet-lbl">15</span> 💎</button></div>
+                <div class="shop-row"><div class="shop-icon">🔭</div><div class="flex-1"><div class="font-display font-bold text-white text-sm">50/50 Spyglass <span class="own-pill">Owned: <span id="owned-spyglass-cnt">0</span></span></div><div class="text-xs text-slate-300">Removes 2 wrong choices on a tough puzzle.</div></div><button type="button" onclick="buyGear('spyglass', 10)" class="gbtn gbtn-gold !py-2 !px-3 text-xs"><span id="cost-spyglass-lbl">10</span> 💎</button></div>
+                <div class="shop-row"><div class="shop-icon">🥾</div><div class="flex-1"><div class="font-display font-bold text-white text-sm">Trail Stride Boost <span class="own-pill">Owned: <span id="owned-stride-cnt">0</span></span></div><div class="text-xs text-slate-300">Adds +2 bonus steps on your next dice roll.</div></div><button type="button" onclick="buyGear('stride', 15)" class="gbtn gbtn-gold !py-2 !px-3 text-xs"><span id="cost-stride-lbl">15</span> 💎</button></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="gem-upgrades-modal" class="hidden fixed inset-0 z-50 bg-slate-950/88 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="gp-modal max-w-lg w-full p-5 sm:p-6 space-y-4">
+            <div class="flex items-center justify-between">
+                <div><h3 class="font-display text-xl font-bold text-amber-300">💎 Gem Upgrades</h3><p class="text-xs text-amber-200 font-bold">Wallet: <span id="upgrades-gem-balance">0</span> 💎</p></div>
+                <button type="button" onclick="closeModal('gem-upgrades-modal')" class="gchip">✕ Close</button>
+            </div>
+            <div id="gem-upgrades-list" class="space-y-2.5"></div>
+        </div>
+    </div>
+
+    <div id="progress-modal" class="hidden fixed inset-0 z-50 bg-slate-950/88 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="gp-modal max-w-2xl w-full p-5 sm:p-6 space-y-3.5 max-h-[88vh] flex flex-col">
+            <div class="flex items-center justify-between">
+                <h3 class="font-display text-xl font-bold text-amber-300">🏆 Progress &amp; Badges</h3>
+                <button type="button" onclick="closeModal('progress-modal')" class="gchip">✕ Close</button>
+            </div>
+            <div id="progress-board"></div>
+            <div id="progress-players" class="overflow-y-auto space-y-3 pr-1 flex-1"></div>
+        </div>
+    </div>
+
+    <div id="pause-modal" class="hidden fixed inset-0 z-50 bg-slate-950/88 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="gp-modal max-w-md w-full p-5 sm:p-6 space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="font-display text-xl font-bold text-amber-300">⏸️ Expedition Paused</h3>
+                <button type="button" onclick="closeModal('pause-modal')" class="gchip">✕ Resume</button>
+            </div>
+            <div id="pause-grade-list" class="space-y-1.5 text-sm"></div>
+            <div class="gp-section space-y-2.5">
+                <div class="gp-label">Audio Controls</div>
+                <div class="grid grid-cols-3 gap-1.5">
+                    <button type="button" id="pause-nature-btn" onclick="toggleNatureAmbience()" class="gchip">🌲 Breeze: Off</button>
+                    <button type="button" id="pause-music-btn" onclick="toggleMusic()" class="gchip">🎵 Chords: Off</button>
+                    <button type="button" id="pause-sfx-btn" onclick="toggleSound()" class="gchip is-selected">🔊 SFX: On</button>
+                </div>
+                <div>
+                    <div class="flex justify-between text-xs font-bold text-slate-300 mb-1"><span>Volume</span><span id="volume-pct-label">80%</span></div>
+                    <input type="range" id="volume-slider" min="0" max="100" value="80" oninput="setMasterVolume(this.value)" class="w-full accent-amber-400">
+                </div>
+            </div>
+            <div class="space-y-2">
+                <button type="button" onclick="closeModal('pause-modal'); openParentSettings();" class="gbtn gbtn-slate w-full text-sm">👪 Parent Settings (Grade &amp; Topic Lock)</button>
+                <button type="button" onclick="closeModal('pause-modal')" class="gbtn gbtn-green w-full">▶️ Resume Trail</button>
+                <button type="button" id="restart-prompt-btn" onclick="showRestartConfirmBox()" class="gbtn gbtn-slate !border-rose-400/50 text-rose-200 w-full text-xs">🔄 Start New Expedition</button>
+                <div id="restart-confirm-box" class="hidden gp-section !border-rose-400 space-y-2 text-center">
+                    <p class="text-xs font-bold text-rose-200">Start a fresh expedition from Realm 1? (Your Field Guide &amp; Question History stay safe!)</p>
+                    <div class="flex gap-2">
+                        <button type="button" onclick="hideRestartConfirmBox()" class="gbtn gbtn-slate flex-1 !py-1.5 text-xs">Cancel</button>
+                        <button type="button" onclick="confirmRestartFromPause()" class="gbtn gbtn-gold flex-1 !py-1.5 text-xs">Confirm</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="parent-modal" class="hidden fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="gp-modal max-w-lg w-full p-5 sm:p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between">
+                <h3 class="font-display text-xl font-bold text-amber-300">👪 Parent Settings</h3>
+                <button type="button" onclick="closeModal('parent-modal')" class="gchip">✕ Close</button>
+            </div>
+            <div id="parent-gate" class="space-y-3">
+                <p id="parent-gate-title" class="text-sm font-bold text-white">Enter 4-digit parent PIN</p>
+                <input type="password" id="parent-pin" maxlength="4" inputmode="numeric" placeholder="4-digit PIN" class="ginput w-full text-center font-mono text-lg tracking-widest">
+                <input type="password" id="parent-pin-confirm" maxlength="4" inputmode="numeric" placeholder="Confirm 4-digit PIN" class="hidden ginput w-full text-center font-mono text-lg tracking-widest">
+                <p id="parent-gate-msg" class="text-xs text-amber-200"></p>
+                <div class="flex gap-2">
+                    <button type="button" onclick="submitParentPin()" class="gbtn gbtn-green flex-1">🔓 Unlock</button>
+                    <button type="button" onclick="forgetParentPin()" class="gbtn gbtn-slate text-xs">Reset PIN</button>
+                </div>
+            </div>
+            <div id="parent-panel" class="hidden space-y-3">
+                <div class="gp-section space-y-2">
+                    <div class="gp-label">Curriculum Track</div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button type="button" id="parent-track-all" onclick="setCurriculumTrack('all')" class="gchip is-selected">✝️ Public + Catholic</button>
+                        <button type="button" id="parent-track-public" onclick="setCurriculumTrack('public')" class="gchip">🍁 Public Only</button>
+                    </div>
+                </div>
+                <div class="gp-section flex items-center justify-between gap-2">
+                    <div>
+                        <div class="gp-label">Question Memory</div>
+                        <div id="question-history-count-lbl" class="text-xs text-slate-300">0 questions remembered</div>
+                    </div>
+                    <button type="button" id="reset-q-history-btn" onclick="resetQuestionHistoryFromParent()" class="gchip">🔄 Reset History</button>
+                </div>
+                <div class="gp-section flex items-center justify-between gap-2">
+                    <span class="text-xs font-bold text-slate-200">Realm 2+ Explorer Pass Gate</span>
+                    <button type="button" id="commercial-gate-toggle-btn" onclick="toggleCommercialGateSetting()" class="gchip">OFF (Unlocked)</button>
+                </div>
+                <div id="parent-player-list" class="space-y-2.5"></div>
+                <div class="gp-section text-[11px] text-slate-300 leading-relaxed">
+                    🔒 <strong>Privacy Guarantee:</strong> This game collects zero personal data, runs zero ads or analytics, and stores all progress, PINs, and Field Guide entries strictly in this browser's local storage. Two-device rooms exchange only turn positions, gems, and preset cheers directly between devices.
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="certificate-modal" class="hidden fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="gp-modal !border-amber-300 max-w-md w-full p-6 text-center space-y-4">
+            <div class="text-5xl">🏅📜✨</div>
+            <div class="gp-label">Official Naturalist Award</div>
+            <h3 class="font-display text-2xl sm:text-3xl font-bold text-amber-300">Trail Keeper Certificate</h3>
+            <p class="text-xs text-emerald-200">Awarded for discovering all 16 of 16 Ontario Field Guide entries!</p>
+            <div class="gp-section space-y-1">
+                <div id="cert-explorer-name" class="font-display text-2xl font-bold text-white">🦉 Explorer</div>
+                <div id="cert-grade-label" class="text-xs font-extrabold text-amber-200">🏅 Trail Keeper · Grade 4</div>
+                <div id="cert-date-label" class="text-[11px] text-slate-400"></div>
+            </div>
+            <button type="button" onclick="closeModal('certificate-modal')" class="gbtn gbtn-gold w-full">✨ Keep Exploring!</button>
+        </div>
+    </div>
+
+    <!-- ==================== MODULAR SCRIPTS (FLAT NETLIFY FOLDER) ==================== -->
+    <script src="audio.js"></script>
+    <script src="curriculum-bank.js"></script>
+    <script src="curriculum-generators.js"></script>
+    <script src="gemrun.js"></script>
+    <script src="world3d.js"></script>
+    <script src="game.js"></script>
+</body>
+</html>

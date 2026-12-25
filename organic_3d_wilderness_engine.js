@@ -1,0 +1,1990 @@
+/* ============================================================================
+   THE RIDDLE REALM QUEST 3D — COMPLETE ORGANIC 3D WILDERNESS ENGINE
+   File: world3d.js (Complete Self-Contained Build — Zero Placeholders)
+   Includes:
+   - Rising mountain terrain with cached procedural grass, stone & water maps
+   - Connected dirt/sandstone curbstone pathway linking Tiles 1 -> 28
+   - Fix 2: Zero floating numbers on plain stones, low compact icon-only badges
+     for special/landmark stones, Solo nameplate hidden, tight hop arc (0.52),
+     stone-top landing puff & pulsing active-stone ring
+   - Fix 4: setWorld3DPaused() hook for smooth 60 FPS Gem Run side-game
+   - Fix 5b: Off-trail Hidden Ranger Field Cache (1/realm), Trail Keeper golden
+     trail sparkles, and full 3D Wardrobe (all hats, scarves, packs, goggles, gloves)
+   - Fix 7: All 20 procedural 3D Trail Landmarks + 2–3 stone 3D Side-Trail loops
+   - Phase 3: Sandy Coast biome with Coastal Palms, Base Camp tent & campfire
+     smoke, Summit Lookout Tower, soaring hawks, beaver, deer, butterflies & leaves
+   ============================================================================ */
+
+(function initWilderness3DEngine() {
+    "use strict";
+
+    let scene = null;
+    let camera = null;
+    let renderer = null;
+    let worldClock = null;
+    let animFrameId = null;
+    let worldPaused = false;
+    let resizeBound = false;
+    let dicePopupHideTimer = null;
+
+    let sunLight = null;
+    let hemiLight = null;
+    let raycaster = null;
+    let pointerVec = null;
+
+    let tileMeshes = [];
+    let specialTileSprites = [];
+    let pawnMeshes = {};
+    let interactiveWorldProps = [];
+    let animatedWildlife = [];
+    let driftingClouds = [];
+    let worldParticles = [];
+    let spinningDecor = [];
+    let sideTrailMeshes = {};
+    let sideTrailWorldPos = {};
+    let phase3SmokePuffs = [];
+    let phase3Butterflies = [];
+    let phase3FallingLeaves = [];
+
+    let waterMesh = null;
+    let worldWaterCfg = null;
+    let campfireFlame = null;
+    let campfireWorldPos = null;
+    let summitFlagMesh = null;
+    let activeStoneRing = null;
+    let hiddenRelicGroup = null;
+
+    const SURFACE_CACHE = {};
+
+    const cameraOrbit = {
+        yaw: 0,
+        pitch: 0.42,
+        zoom: 1.0,
+        isDragging: false,
+        dragMoved: false,
+        lastX: 0,
+        lastY: 0,
+        lastPinchDist: 0,
+        shakeTimer: 0
+    };
+
+    /* ------------------------------------------------------------------------
+       1. CACHED PROCEDURAL TEXTURES & MATERIAL HELPERS
+       ------------------------------------------------------------------------ */
+    function getSurfaceTextures() {
+        if (SURFACE_CACHE.ready) return SURFACE_CACHE;
+
+        const makeBump = function (kind) {
+            const c = document.createElement("canvas");
+            c.width = 256;
+            c.height = 256;
+            const ctx = c.getContext("2d");
+            ctx.fillStyle = kind === "stone" ? "#888888" : "#707070";
+            ctx.fillRect(0, 0, 256, 256);
+            for (let i = 0; i < 1500; i++) {
+                const v = kind === "stone"
+                    ? (90 + Math.floor(Math.random() * 110))
+                    : (75 + Math.floor(Math.random() * 90));
+                ctx.fillStyle = "rgb(" + v + "," + v + "," + v + ")";
+                ctx.fillRect(Math.random() * 256, Math.random() * 256, kind === "stone" ? 3 : 2, kind === "stone" ? 3 : 5);
+            }
+            const tex = new THREE.CanvasTexture(c);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            return tex;
+        };
+
+        const makeWaterTex = function () {
+            const c = document.createElement("canvas");
+            c.width = 256;
+            c.height = 256;
+            const ctx = c.getContext("2d");
+            ctx.fillStyle = "#0ea5e9";
+            ctx.fillRect(0, 0, 256, 256);
+            ctx.strokeStyle = "rgba(240, 249, 255, 0.36)";
+            ctx.lineWidth = 2.5;
+            for (let w = 0; w < 14; w++) {
+                ctx.beginPath();
+                for (let x = 0; x <= 256; x += 24) {
+                    const wy = w * 18 + Math.sin(x * 0.05 + w) * 4;
+                    if (x === 0) ctx.moveTo(x, wy);
+                    else ctx.lineTo(x, wy);
+                }
+                ctx.stroke();
+            }
+            const tex = new THREE.CanvasTexture(c);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            return tex;
+        };
+
+        SURFACE_CACHE.grassBump = makeBump("grass");
+        SURFACE_CACHE.grassBump.repeat.set(22, 22);
+        SURFACE_CACHE.stoneBump = makeBump("stone");
+        SURFACE_CACHE.stoneBump.repeat.set(4, 4);
+        SURFACE_CACHE.waterMap = makeWaterTex();
+        SURFACE_CACHE.waterMap.repeat.set(3, 18);
+        SURFACE_CACHE.ready = true;
+        return SURFACE_CACHE;
+    }
+
+    function stdMat(colorHex, opts) {
+        return new THREE.MeshStandardMaterial(Object.assign({ color: colorHex, roughness: 0.82, metalness: 0.04 }, opts || {}));
+    }
+
+    function sculptOrganicSphere(radius, widthSegs, heightSegs, jitterAmt, squashY) {
+        const geo = new THREE.SphereGeometry(radius, widthSegs || 14, heightSegs || 10);
+        const pos = geo.attributes.position;
+        const amt = jitterAmt || 0.08;
+        const sy = squashY || 1.0;
+        for (let i = 0; i < pos.count; i++) {
+            const vx = pos.getX(i);
+            const vy = pos.getY(i);
+            const vz = pos.getZ(i);
+            const h = Math.sin(vx * 12.9898 + vy * 78.233 + vz * 37.719) * 43758.5453;
+            const n = (h - Math.floor(h) - 0.5) * 2 * amt;
+            pos.setXYZ(i, vx * (1 + n), vy * sy * (1 + n * 0.6), vz * (1 + n));
+        }
+        geo.computeVertexNormals();
+        return geo;
+    }
+
+    function createContactShadow(radius) {
+        const mesh = new THREE.Mesh(
+            new THREE.CircleGeometry(radius || 0.9, 18),
+            new THREE.MeshBasicMaterial({ color: 0x0f172a, transparent: true, opacity: 0.24, depthWrite: false })
+        );
+        mesh.rotation.x = -Math.PI / 2;
+        mesh.position.y = 0.03;
+        return mesh;
+    }
+
+    function createSkyTexture(theme) {
+        const c = document.createElement("canvas");
+        c.width = 512;
+        c.height = 256;
+        const ctx = c.getContext("2d");
+        const grad = ctx.createLinearGradient(0, 0, 0, 256);
+        grad.addColorStop(0.0, (theme && theme.skyTop) || "#38bdf8");
+        grad.addColorStop(0.48, (theme && theme.skyHorizon) || "#bae6fd");
+        grad.addColorStop(0.54, "#fef9c3");
+        grad.addColorStop(1.0, (theme && theme.biome === "gorge") ? "#7c2d12" : "#1e3a2f");
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 512, 256);
+        const tex = new THREE.CanvasTexture(c);
+        tex.mapping = THREE.EquirectangularReflectionMapping;
+        return tex;
+    }
+
+    function disposeSceneResources() {
+        if (!scene) return;
+        const cached = new Set([SURFACE_CACHE.grassBump, SURFACE_CACHE.stoneBump, SURFACE_CACHE.waterMap]);
+        scene.traverse(function (obj) {
+            if (obj.geometry && typeof obj.geometry.dispose === "function") obj.geometry.dispose();
+            if (obj.material) {
+                const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+                mats.forEach(function (m) {
+                    if (m.map && !cached.has(m.map) && typeof m.map.dispose === "function") m.map.dispose();
+                    if (typeof m.dispose === "function") m.dispose();
+                });
+            }
+        });
+        if (scene.background && scene.background.isTexture && !cached.has(scene.background)) {
+            scene.background.dispose();
+        }
+        while (scene.children.length > 0) scene.remove(scene.children[0]);
+    }
+
+    /* ------------------------------------------------------------------------
+       2. RISING MOUNTAIN TERRAIN & TRAIL COORDINATE MATH
+       ------------------------------------------------------------------------ */
+    function trailCenterX(z) {
+        const idxApprox = (24 - z) / 2.35;
+        return Math.sin(idxApprox * 0.5) * 7.2 + Math.cos(idxApprox * 0.22) * 2.1;
+    }
+
+    function terrainHeight(x, z) {
+        const total = window.BOARD_TILES || 28;
+        const minZ = 24 - (total - 1) * 2.35;
+        const t = Math.max(0, Math.min(1, (24 - z) / (24 - minZ)));
+        const baseSlope = t * 7.5;
+        const distFromTrail = Math.abs(x - trailCenterX(z));
+        const corridorFlat = Math.max(0, distFromTrail - 4.2);
+        const sideHills = Math.sin(x * 0.11) * Math.cos(z * 0.08) * Math.min(6.5, corridorFlat * 0.24) +
+            Math.max(0, corridorFlat - 3) * 0.16;
+        if (worldWaterCfg) {
+            const wDist = Math.abs(x - worldWaterCfg.cx(z));
+            if (wDist < worldWaterCfg.half + 2.4) {
+                const dip = Math.max(0, 1 - wDist / (worldWaterCfg.half + 2.4));
+                return baseSlope - dip * 1.45;
+            }
+        }
+        return baseSlope + sideHills;
+    }
+
+    function getTileWorldPosition(index) {
+        const z = 24 - index * 2.35;
+        const x = trailCenterX(z);
+        const y = terrainHeight(x, z);
+        return new THREE.Vector3(x, y, z);
+    }
+
+    function getPlayerTargetWorldPos(player, idx, totalPlayers) {
+        if (player && player.sideTrail && player.sideTrail.id) {
+            const key = player.sideTrail.id + ":" + (player.sideTrail.step || 0);
+            if (sideTrailWorldPos[key]) {
+                return sideTrailWorldPos[key].clone();
+            }
+        }
+        const pos = getTileWorldPosition((player && player.position) || 0);
+        if (totalPlayers > 1) {
+            const ang = idx * 1.45;
+            pos.x += Math.cos(ang) * 0.44;
+            pos.z += Math.sin(ang) * 0.44;
+        }
+        return pos;
+    }
+
+    /* ------------------------------------------------------------------------
+       3. FIX 2 COMPACT SPRITES, FLOATING TEXT & PARTICLE BURSTS
+       ------------------------------------------------------------------------ */
+    function createCompactLandmarkSprite(iconText, borderHex) {
+        const canvas = document.createElement("canvas");
+        canvas.width = 128;
+        canvas.height = 88;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(18, 12, 92, 64, 22);
+        else ctx.rect(18, 12, 92, 64);
+        ctx.fill();
+        ctx.lineWidth = 5;
+        ctx.strokeStyle = borderHex || "#fde047";
+        ctx.stroke();
+        ctx.font = '38px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(iconText || "🧭", 64, 46);
+
+        const tex = new THREE.CanvasTexture(canvas);
+        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: true }));
+        sp.scale.set(0.92, 0.63, 1);
+        return sp;
+    }
+
+    function createNameTagSprite(text, bgHex) {
+        const canvas = document.createElement("canvas");
+        canvas.width = 256;
+        canvas.height = 72;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = bgHex || "#0f172a";
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(10, 10, 236, 52, 18);
+        else ctx.rect(10, 10, 236, 52);
+        ctx.fill();
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = "#fde047";
+        ctx.stroke();
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 26px Fredoka, Nunito, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(text, 128, 37);
+
+        const tex = new THREE.CanvasTexture(canvas);
+        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
+        sp.scale.set(1.5, 0.42, 1);
+        return sp;
+    }
+
+    function spawnBurst(worldPos, opts) {
+        if (!scene || !worldPos) return;
+        const cfg = Object.assign({ count: 14, colors: [0xfbbf24, 0xfef08a, 0x34d399], speed: 2.8, life: 0.85, shape: "oct" }, opts || {});
+        for (let i = 0; i < cfg.count; i++) {
+            const col = cfg.colors[i % cfg.colors.length];
+            const geo = cfg.shape === "sphere" ? new THREE.SphereGeometry(0.11, 8, 6) : new THREE.OctahedronGeometry(0.13, 0);
+            const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: col }));
+            m.position.copy(worldPos).add(new THREE.Vector3(0, 0.5, 0));
+            const a = Math.random() * Math.PI * 2;
+            const sp = (0.35 + Math.random() * 0.8) * cfg.speed;
+            m.userData = { vx: Math.cos(a) * sp, vy: 1.6 + Math.random() * 2.4, vz: Math.sin(a) * sp, life: cfg.life, maxLife: cfg.life };
+            scene.add(m);
+            worldParticles.push(m);
+        }
+    }
+
+    function floatTextAtWorld(labelText, worldPos, cssClass) {
+        if (!camera || !renderer || !worldPos) return;
+        const proj = worldPos.clone().project(camera);
+        if (proj.z > 1) return;
+        const rect = renderer.domElement.getBoundingClientRect();
+        const sx = rect.left + (proj.x * 0.5 + 0.5) * rect.width;
+        const sy = rect.top + (-proj.y * 0.5 + 0.5) * rect.height;
+
+        const el = document.createElement("div");
+        el.textContent = labelText;
+        el.style.position = "fixed";
+        el.style.left = sx + "px";
+        el.style.top = sy + "px";
+        el.style.transform = "translate(-50%, -50%)";
+        el.style.zIndex = "35";
+        el.style.pointerEvents = "none";
+        el.style.fontFamily = "Fredoka, Nunito, sans-serif";
+        el.style.fontWeight = "800";
+        el.style.fontSize = "15px";
+        el.style.padding = "4px 10px";
+        el.style.borderRadius = "999px";
+        el.style.background = cssClass === "float-blue" ? "rgba(14,165,233,0.92)" : "rgba(251,191,36,0.94)";
+        el.style.color = cssClass === "float-blue" ? "#ffffff" : "#0f172a";
+        el.style.boxShadow = "0 6px 16px rgba(0,0,0,0.35)";
+        el.style.transition = "transform 1.1s ease-out, opacity 1.1s ease-out";
+        document.body.appendChild(el);
+        requestAnimationFrame(function () {
+            el.style.transform = "translate(-50%, -170%) scale(1.06)";
+            el.style.opacity = "0";
+        });
+        setTimeout(function () {
+            if (el.parentNode) el.parentNode.removeChild(el);
+        }, 1150);
+    }
+
+    function celebrateAtPlayer(player, labelText, isBig) {
+        if (!player) return;
+        const pawn = pawnMeshes[player.id];
+        if (!pawn) return;
+        pawn.userData.jumpTimer = isBig ? 1.4 : 0.9;
+        spawnBurst(pawn.position, {
+            count: isBig ? 32 : 16,
+            colors: [0xfde047, 0x34d399, 0x38bdf8, 0xfb7185],
+            speed: isBig ? 4.2 : 2.6,
+            life: isBig ? 1.25 : 0.9
+        });
+        if (labelText) floatTextAtWorld(labelText, pawn.position.clone().add(new THREE.Vector3(0, 2.1, 0)));
+    }
+
+    function triggerCelebrationJump(playerId) {
+        const pawn = pawnMeshes[playerId];
+        if (!pawn) return;
+        pawn.userData.jumpTimer = 0.95;
+        spawnBurst(pawn.position, { count: 18, colors: [0xfbbf24, 0xfef08a, 0x34d399] });
+    }
+
+    function triggerHazardDustPuff(tileIndex) {
+        const pos = getTileWorldPosition(tileIndex || 0);
+        spawnBurst(pos, { count: 14, colors: [0xd6d3d1, 0x94a3b8], speed: 2.2, shape: "sphere" });
+        cameraOrbit.shakeTimer = 0.32;
+    }
+
+    /* ------------------------------------------------------------------------
+       4. SCENERY, WILDLIFE, HIDDEN CACHE & ALL 20 TRAIL LANDMARKS
+       ------------------------------------------------------------------------ */
+    function createPineTree(x, y, z, scale) {
+        const s = scale || 1;
+        const g = new THREE.Group();
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.14 * s, 0.28 * s, 1.8 * s, 10), stdMat(0x6b3a19, { roughness: 0.92 }));
+        trunk.position.y = 0.9 * s;
+        trunk.castShadow = true;
+        g.add(trunk);
+        [0x14532d, 0x166534, 0x15803d, 0x228b44].forEach(function (col, idx) {
+            const cone = new THREE.Mesh(new THREE.ConeGeometry((1.55 - idx * 0.28) * s, (1.85 - idx * 0.2) * s, 12), stdMat(col, { roughness: 0.85 }));
+            cone.position.y = (1.85 + idx * 0.85) * s;
+            cone.castShadow = true;
+            g.add(cone);
+        });
+        g.add(createContactShadow(1.1 * s));
+        g.position.set(x, y, z);
+        g.userData.interactInfo = {
+            title: "Old-Growth Douglas Fir",
+            fact: "Evergreen conifers keep wax-coated needles year-round, sheltering birds and capturing mountain mist!"
+        };
+        return g;
+    }
+
+    function createCoastalPalmTree(x, y, z, scale) {
+        const s = scale || 1;
+        const group = new THREE.Group();
+        const trunkMat = stdMat(0xa16207, { roughness: 0.9 });
+        const frondMat = stdMat(0x22c55e, { roughness: 0.72 });
+        const cocoMat = stdMat(0x78350f, { roughness: 0.85 });
+
+        let curX = 0, curY = 0;
+        for (let seg = 0; seg < 5; seg++) {
+            const lean = seg * 0.08;
+            const cyl = new THREE.Mesh(
+                new THREE.CylinderGeometry((0.15 - seg * 0.015) * s, (0.18 - seg * 0.015) * s, 0.72 * s, 10),
+                trunkMat
+            );
+            curX += Math.sin(lean) * 0.34 * s;
+            curY += 0.62 * s;
+            cyl.position.set(curX, curY - 0.31 * s, 0);
+            cyl.rotation.z = -lean;
+            cyl.castShadow = true;
+            group.add(cyl);
+        }
+        const crownY = curY;
+        for (let f = 0; f < 6; f++) {
+            const ang = (f / 6) * Math.PI * 2;
+            const frondGroup = new THREE.Group();
+            const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.45 * s, 10, 6), frondMat);
+            leaf.scale.set(2.4, 0.12, 0.65);
+            leaf.position.set(0.88 * s, -0.08 * s, 0);
+            leaf.rotation.z = -0.32;
+            leaf.castShadow = true;
+            frondGroup.add(leaf);
+            frondGroup.position.set(curX, crownY, 0);
+            frondGroup.rotation.y = ang;
+            group.add(frondGroup);
+        }
+        [[-0.14, 0.1], [0.14, -0.1], [0, 0.14]].forEach(function (co) {
+            const nut = new THREE.Mesh(new THREE.SphereGeometry(0.11 * s, 8, 8), cocoMat);
+            nut.position.set(curX + co[0] * s, crownY - 0.18 * s, co[1] * s);
+            group.add(nut);
+        });
+        group.add(createContactShadow(0.95 * s));
+        group.position.set(x, y, z);
+        group.rotation.y = (x + z) * 0.7;
+        group.userData.interactInfo = {
+            title: "Coastal Shore Palm",
+            fact: "Flexible coastal palms bend safely in strong ocean breezes and shade sandy shorelines!"
+        };
+        return group;
+    }
+
+    function createBaseCamp(pos) {
+        const g = new THREE.Group();
+        const tent = new THREE.Mesh(new THREE.ConeGeometry(1.75, 2.0, 4), stdMat(0xf59e0b, { roughness: 0.78 }));
+        tent.position.set(-3.1, 1.0, 1.1);
+        tent.rotation.y = Math.PI / 4 + 0.35;
+        tent.castShadow = true;
+        g.add(tent);
+
+        const rockMat = stdMat(0x64748b, { roughness: 0.9 });
+        for (let r = 0; r < 7; r++) {
+            const a = (r / 7) * Math.PI * 2;
+            const st = new THREE.Mesh(sculptOrganicSphere(0.20, 8, 6, 0.12, 0.7), rockMat);
+            st.position.set(-1.35 + Math.cos(a) * 0.6, 0.12, 2.35 + Math.sin(a) * 0.6);
+            g.add(st);
+        }
+        campfireFlame = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.78, 8), new THREE.MeshBasicMaterial({ color: 0xf97316 }));
+        campfireFlame.position.set(-1.35, 0.42, 2.35);
+        g.add(campfireFlame);
+        campfireWorldPos = pos.clone().add(new THREE.Vector3(-1.35, 0.9, 2.35));
+
+        const light = new THREE.PointLight(0xfb923c, 1.2, 9);
+        light.position.set(-1.35, 1.0, 2.35);
+        g.add(light);
+
+        g.position.copy(pos);
+        g.userData.interactInfo = {
+            title: "Explorer's Footing",
+            fact: "Base Camp is where every great wilderness expedition starts—pack water, map, and curiosity!"
+        };
+        return g;
+    }
+
+    function createSummitTower(pos) {
+        const g = new THREE.Group();
+        const woodMat = stdMat(0x78350f, { roughness: 0.86 });
+        const roofMat = stdMat(0xb91c1c, { roughness: 0.72 });
+        [[-1.0, -1.0], [1.0, -1.0], [-1.0, 1.0], [1.0, 1.0]].forEach(function (st) {
+            const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 3.2, 8), woodMat);
+            leg.position.set(st[0], 1.6, st[1] - 3.6);
+            leg.castShadow = true;
+            g.add(leg);
+        });
+        const deck = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.22, 2.8), woodMat);
+        deck.position.set(0, 3.2, -3.6);
+        const cab = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.5, 1.9), stdMat(0xfef3c7, { roughness: 0.78 }));
+        cab.position.set(0, 4.05, -3.6);
+        const roof = new THREE.Mesh(new THREE.ConeGeometry(2.05, 1.2, 4), roofMat);
+        roof.position.set(0, 5.4, -3.6);
+        roof.rotation.y = Math.PI / 4;
+
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.1, 8), stdMat(0xe2e8f0, { metalness: 0.4 }));
+        pole.position.set(1.3, 4.3, -2.5);
+        summitFlagMesh = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.52, 0.05), stdMat(0xfbbf24, { roughness: 0.5 }));
+        summitFlagMesh.position.set(1.85, 5.05, -2.5);
+
+        const arch = new THREE.Mesh(
+            new THREE.TorusGeometry(2.05, 0.18, 12, 28, Math.PI),
+            stdMat(0xf59e0b, { metalness: 0.55, roughness: 0.25 })
+        );
+        arch.position.set(0, 0.35, 0);
+        g.add(deck, cab, roof, pole, summitFlagMesh, arch);
+        g.position.copy(pos);
+        return g;
+    }
+
+    function createCairn(x, y, z) {
+        const g = new THREE.Group();
+        const tex = getSurfaceTextures();
+        const mat = stdMat(0x94a3b8, { roughness: 0.88, bumpMap: tex.stoneBump, bumpScale: 0.04 });
+        [[0.46, 0.18], [0.34, 0.46], [0.24, 0.68], [0.15, 0.85]].forEach(function (st) {
+            const s = new THREE.Mesh(sculptOrganicSphere(st[0], 12, 8, 0.1, 0.56), mat);
+            s.position.y = st[1];
+            s.castShadow = true;
+            g.add(s);
+        });
+        g.add(createContactShadow(0.55));
+        g.position.set(x, y, z);
+        g.userData.interactInfo = {
+            title: "Hiker's Stone Cairn",
+            fact: "Stacked stone cairns guide mountain travelers safely across exposed rocky ridges above the treeline."
+        };
+        return g;
+    }
+
+    function createHiddenRealmRelic(x, y, z, realmLevel) {
+        const group = new THREE.Group();
+        const ped = new THREE.Mesh(sculptOrganicSphere(0.58, 14, 10, 0.1, 0.48), stdMat(0x64748b, { roughness: 0.85 }));
+        ped.position.y = 0.22;
+        group.add(ped);
+
+        const floatSpinner = new THREE.Group();
+        const chest = new THREE.Mesh(
+            new THREE.OctahedronGeometry(0.42, 0),
+            stdMat(0xfbbf24, { roughness: 0.22, metalness: 0.6, emissive: 0xf59e0b, emissiveIntensity: 0.45 })
+        );
+        chest.position.y = 1.02;
+        const ring = new THREE.Mesh(
+            new THREE.TorusGeometry(0.58, 0.045, 8, 22),
+            stdMat(0xfef08a, { roughness: 0.2, emissive: 0xfacc15, emissiveIntensity: 0.6 })
+        );
+        ring.position.y = 1.02;
+        ring.rotation.x = Math.PI / 3;
+        floatSpinner.add(chest, ring);
+        group.add(floatSpinner, createContactShadow(0.68));
+        group.position.set(x, y, z);
+        group.userData.interactInfo = {
+            isHiddenRealmItem: true,
+            realmLevel: realmLevel || 1,
+            title: "Hidden Ranger Field Cache",
+            fact: "Explorers who scan off-trail hillsides discover hidden naturalist caches left by earlier trail keepers!"
+        };
+        spinningDecor.push({ mesh: floatSpinner, speed: 1.35, bob: true, baseY: 0 });
+        return group;
+    }
+
+    function createRiverbankBeaver(x, y, z) {
+        const g = new THREE.Group();
+        const fur = stdMat(0x5c3317, { roughness: 0.88 });
+        const body = new THREE.Mesh(sculptOrganicSphere(0.52, 14, 10, 0.06, 0.82), fur);
+        body.scale.z = 1.3;
+        body.position.y = 0.42;
+        body.castShadow = true;
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.30, 12, 10), fur);
+        head.position.set(0, 0.56, 0.62);
+        const tail = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.08, 0.72), stdMat(0x292524, { roughness: 0.9 }));
+        tail.position.set(0, 0.16, -0.78);
+        g.add(body, head, tail, createContactShadow(0.7));
+        g.position.set(x, y, z);
+        g.userData = {
+            animType: "beaver",
+            phase: Math.random() * 6,
+            interactInfo: {
+                title: "North American Beaver",
+                fact: "Beavers engineer lodges and dams that create rich wetland ponds supporting frogs, turtles, and trout!"
+            }
+        };
+        return g;
+    }
+
+    function createWoodlandDeer(x, y, z) {
+        const g = new THREE.Group();
+        const coat = stdMat(0xb45309, { roughness: 0.84 });
+        [[-0.2, -0.32], [0.2, -0.32], [-0.2, 0.32], [0.2, 0.32]].forEach(function (pt) {
+            const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.045, 0.82, 8), coat);
+            leg.position.set(pt[0], 0.41, pt[1]);
+            g.add(leg);
+        });
+        const torso = new THREE.Mesh(sculptOrganicSphere(0.45, 14, 10, 0.05, 0.78), coat);
+        torso.scale.z = 1.45;
+        torso.position.y = 0.92;
+        torso.castShadow = true;
+        const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 0.52, 8), coat);
+        neck.position.set(0, 1.28, 0.42);
+        neck.rotation.x = 0.25;
+        const head = new THREE.Mesh(sculptOrganicSphere(0.22, 12, 8, 0.04, 0.85), coat);
+        head.scale.z = 1.3;
+        head.position.set(0, 1.52, 0.58);
+        const tail = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.32, 6), stdMat(0xf8fafc));
+        tail.position.set(0, 1.05, -0.58);
+        tail.rotation.x = -0.6;
+        g.add(torso, neck, head, tail, createContactShadow(0.75));
+        g.position.set(x, y, z);
+        g.rotation.y = -0.55;
+        g.userData = {
+            animType: "deer",
+            baseY: y,
+            phase: Math.random() * 6,
+            interactInfo: {
+                title: "White-Tailed Deer",
+                fact: "White-tailed deer flash the bright white underside of their tails to warn herd mates when danger is nearby!"
+            }
+        };
+        return g;
+    }
+
+    function createTrailLandmarkProp(landmark, x, y, z) {
+        const group = new THREE.Group();
+        const tex = getSurfaceTextures();
+        const type = (landmark && landmark.propType) || "waterfall";
+
+        if (type === "waterfall") {
+            const rockMat = stdMat(0x64748b, { roughness: 0.86, bumpMap: tex.stoneBump, bumpScale: 0.04 });
+            [[0, 0.42, 0, 0.62], [-0.42, 0.78, -0.12, 0.46], [0.38, 0.72, -0.1, 0.44], [0, 1.12, -0.18, 0.42]].forEach(function (r) {
+                const b = new THREE.Mesh(sculptOrganicSphere(r[3], 14, 10, 0.12, 0.78), rockMat);
+                b.position.set(r[0], r[1], r[2]);
+                b.castShadow = true;
+                group.add(b);
+            });
+            const chute = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.36, 1.18, 12), stdMat(0x38bdf8, { roughness: 0.16, emissive: 0x0284c7, emissiveIntensity: 0.28 }));
+            chute.position.set(0, 0.64, 0.16);
+            chute.rotation.x = 0.24;
+            const pool = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.72, 0.08, 18), stdMat(0x0ea5e9, { roughness: 0.14, emissive: 0x0369a1, emissiveIntensity: 0.2 }));
+            pool.position.set(0, 0.05, 0.32);
+            const plank = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.08, 0.32), stdMat(0x92400e, { roughness: 0.82 }));
+            plank.position.set(0, 0.16, 0.56);
+            group.add(chute, pool, plank);
+        } else if (type === "rope_bridge") {
+            const postMat = stdMat(0x78350f, { roughness: 0.85 });
+            const plankMat = stdMat(0xb45309, { roughness: 0.8 });
+            const ropeMat = stdMat(0xfde68a, { roughness: 0.7 });
+            [[-0.68, -0.26], [-0.68, 0.26], [0.68, -0.26], [0.68, 0.26]].forEach(function (pt) {
+                const post = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.075, 0.92, 8), postMat);
+                post.position.set(pt[0], 0.46, pt[1]);
+                post.castShadow = true;
+                group.add(post);
+            });
+            for (let p = -2; p <= 2; p++) {
+                const sag = (4 - p * p) * 0.03;
+                const pl = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.055, 0.54), plankMat);
+                pl.position.set(p * 0.27, 0.34 - sag, 0);
+                group.add(pl);
+            }
+            [-0.25, 0.25].forEach(function (rz) {
+                const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.38, 8), ropeMat);
+                rail.rotation.z = Math.PI / 2;
+                rail.position.set(0, 0.78, rz);
+                group.add(rail);
+            });
+        } else if (type === "lookout_tower") {
+            const woodMat = stdMat(0x78350f, { roughness: 0.85 });
+            [[-0.38, -0.38], [0.38, -0.38], [-0.38, 0.38], [0.38, 0.38]].forEach(function (st) {
+                const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.07, 1.25, 8), woodMat);
+                leg.position.set(st[0], 0.62, st[1]);
+                group.add(leg);
+            });
+            const deck = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.1, 1.04), woodMat);
+            deck.position.y = 1.25;
+            const cab = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.56, 0.72), stdMat(0xfef3c7));
+            cab.position.y = 1.58;
+            const roof = new THREE.Mesh(new THREE.ConeGeometry(0.68, 0.48, 4), stdMat(0xb91c1c));
+            roof.position.y = 2.08;
+            roof.rotation.y = Math.PI / 4;
+            group.add(deck, cab, roof);
+        } else if (type === "animal_tracks") {
+            const mudPatch = new THREE.Mesh(sculptOrganicSphere(0.74, 16, 10, 0.08, 0.16), stdMat(0x78350f, { roughness: 0.94 }));
+            mudPatch.position.y = 0.06;
+            group.add(mudPatch);
+            const printMat = stdMat(0x3b1d0a, { roughness: 0.95 });
+            [[-0.28, -0.18], [-0.04, 0.12], [0.22, -0.08], [0.38, 0.2]].forEach(function (tr) {
+                const lobeL = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.045, 0.05, 8), printMat);
+                const lobeR = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.045, 0.05, 8), printMat);
+                lobeL.position.set(tr[0] - 0.035, 0.11, tr[1]);
+                lobeR.position.set(tr[0] + 0.035, 0.11, tr[1]);
+                group.add(lobeL, lobeR);
+            });
+            const stake = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 0.72, 8), stdMat(0xb45309));
+            stake.position.set(-0.48, 0.36, -0.32);
+            const sign = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.22, 0.05), stdMat(0xfbbf24));
+            sign.position.set(-0.48, 0.64, -0.32);
+            group.add(stake, sign);
+        } else if (type === "stream_stones") {
+            const brook = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.06, 0.72), stdMat(0x38bdf8, { roughness: 0.14, emissive: 0x0284c7, emissiveIntensity: 0.22 }));
+            brook.position.y = 0.04;
+            group.add(brook);
+            const stepMat = stdMat(0x94a3b8, { roughness: 0.82, bumpMap: tex.stoneBump, bumpScale: 0.04 });
+            [[-0.52, -0.1], [-0.18, 0.12], [0.18, -0.08], [0.52, 0.1]].forEach(function (pt) {
+                const st = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.20, 0.14, 14), stepMat);
+                st.position.set(pt[0], 0.11, pt[1]);
+                group.add(st);
+            });
+        } else if (type === "crystal_cave") {
+            const arch = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.24, 10, 18, Math.PI), stdMat(0x64748b, { roughness: 0.86 }));
+            arch.position.set(0, 0.14, -0.1);
+            group.add(arch);
+            const cols = [0x38bdf8, 0xe879f9, 0x67e8f9];
+            [[-0.26, 0.26, 0.06, 0.34, 0.22], [0.02, 0.32, -0.06, 0.44, -0.08], [0.28, 0.24, 0.08, 0.32, -0.26]].forEach(function (cr, idx) {
+                const prism = new THREE.Mesh(new THREE.ConeGeometry(0.11, cr[3], 6), stdMat(cols[idx], { roughness: 0.18, emissive: cols[idx], emissiveIntensity: 0.38 }));
+                prism.position.set(cr[0], cr[1], cr[2]);
+                prism.rotation.z = cr[4];
+                group.add(prism);
+            });
+        } else if (type === "wildflower_meadow") {
+            const mound = new THREE.Mesh(sculptOrganicSphere(0.76, 16, 10, 0.08, 0.22), stdMat(0x4d9c3f, { roughness: 0.9 }));
+            mound.position.y = 0.08;
+            group.add(mound);
+            const petalCols = [0xfef08a, 0xf472b6, 0x38bdf8, 0xfb923c, 0xc084fc];
+            [[-0.36, 0.16], [-0.12, -0.24], [0.16, 0.26], [0.34, -0.10], [0, 0.02]].forEach(function (fl, idx) {
+                const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.024, 0.36, 6), stdMat(0x15803d));
+                stem.position.set(fl[0], 0.26, fl[1]);
+                const bloom = new THREE.Mesh(new THREE.DodecahedronGeometry(0.10, 0), stdMat(petalCols[idx]));
+                bloom.position.set(fl[0], 0.45, fl[1]);
+                group.add(stem, bloom);
+            });
+        } else if (type === "marsh_boardwalk") {
+            const marsh = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.82, 0.06, 18), stdMat(0x0d9488, { roughness: 0.22 }));
+            marsh.position.y = 0.04;
+            group.add(marsh);
+            for (let b = -2; b <= 2; b++) {
+                const plank = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.05, 0.62), stdMat(0xb45309));
+                plank.position.set(b * 0.26, 0.22, 0);
+                group.add(plank);
+            }
+            [[-0.48, -0.42], [0.46, 0.44], [0.54, -0.36]].forEach(function (rd) {
+                const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.025, 0.76, 6), stdMat(0x166534));
+                stalk.position.set(rd[0], 0.38, rd[1]);
+                const cattail = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.18, 8), stdMat(0x78350f));
+                cattail.position.set(rd[0], 0.68, rd[1]);
+                group.add(stalk, cattail);
+            });
+        } else if (type === "beaver_dam") {
+            const pond = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.76, 0.06, 18), stdMat(0x0284c7, { roughness: 0.18 }));
+            pond.position.set(0, 0.04, -0.14);
+            group.add(pond);
+            for (let l = 0; l < 5; l++) {
+                const log = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.075, 1.15, 8), stdMat(0x78350f));
+                log.rotation.z = Math.PI / 2;
+                log.rotation.y = (l - 2) * 0.16;
+                log.position.set(0, 0.12 + (l % 2) * 0.11, 0.26 + (l % 3) * 0.06);
+                group.add(log);
+            }
+            const lodge = new THREE.Mesh(sculptOrganicSphere(0.42, 12, 8, 0.14, 0.72), stdMat(0x92400e));
+            lodge.position.set(-0.24, 0.26, -0.26);
+            group.add(lodge);
+        } else if (type === "eagle_nest") {
+            const snag = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.18, 1.48, 10), stdMat(0x78350f));
+            snag.position.y = 0.74;
+            const nest = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.26, 0.24, 14), stdMat(0x92400e));
+            nest.position.y = 1.48;
+            const eBody = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), stdMat(0x451a03));
+            eBody.position.set(0.06, 1.72, 0.04);
+            const eHead = new THREE.Mesh(new THREE.SphereGeometry(0.095, 10, 8), stdMat(0xf8fafc));
+            eHead.position.set(0.08, 1.92, 0.06);
+            group.add(snag, nest, eBody, eHead);
+        } else if (type === "fossil_bed") {
+            const sandBed = new THREE.Mesh(sculptOrganicSphere(0.76, 14, 10, 0.08, 0.20), stdMat(0xd6c08a));
+            sandBed.position.y = 0.08;
+            const slab = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.52, 0.14, 16), stdMat(0xa8a29e));
+            slab.position.set(0, 0.16, 0.04);
+            const ammonite = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.055, 8, 18), stdMat(0xfef3c7));
+            ammonite.rotation.x = Math.PI / 2;
+            ammonite.position.set(-0.04, 0.24, 0.04);
+            group.add(sandBed, slab, ammonite);
+        } else if (type === "old_mill") {
+            const house = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.78, 0.72), stdMat(0x92400e));
+            house.position.set(-0.12, 0.40, 0);
+            const roof = new THREE.Mesh(new THREE.ConeGeometry(0.72, 0.46, 4), stdMat(0x475569));
+            roof.position.set(-0.12, 1.02, 0);
+            roof.rotation.y = Math.PI / 4;
+            const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.05, 8, 16), stdMat(0x78350f));
+            wheel.position.set(0.38, 0.42, 0);
+            wheel.rotation.y = Math.PI / 2;
+            group.add(house, roof, wheel);
+        } else if (type === "lighthouse_point") {
+            const whiteMat = stdMat(0xf8fafc, { roughness: 0.65 });
+            const redMat = stdMat(0xdc2626, { roughness: 0.65 });
+            [[0.30, 0.34, 0.44, whiteMat, 0.34], [0.26, 0.30, 0.38, redMat, 0.74], [0.22, 0.26, 0.38, whiteMat, 1.12], [0.19, 0.22, 0.32, redMat, 1.46]].forEach(function (seg) {
+                const cyl = new THREE.Mesh(new THREE.CylinderGeometry(seg[0], seg[1], seg[2], 14), seg[3]);
+                cyl.position.y = seg[4];
+                group.add(cyl);
+            });
+            const beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.24, 14), stdMat(0xfef08a, { emissive: 0xfacc15, emissiveIntensity: 0.85 }));
+            beacon.position.y = 1.74;
+            const cap = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.24, 14), redMat);
+            cap.position.y = 1.98;
+            group.add(beacon, cap);
+        } else if (type === "glacier_tongue") {
+            const iceMain = new THREE.Mesh(sculptOrganicSphere(0.68, 14, 10, 0.14, 0.62), stdMat(0xe0f2fe, { roughness: 0.22, emissive: 0x38bdf8, emissiveIntensity: 0.16 }));
+            iceMain.position.set(0, 0.34, -0.14);
+            const meltPool = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.62, 0.06, 18), stdMat(0x38bdf8, { roughness: 0.14 }));
+            meltPool.position.set(0.12, 0.04, 0.42);
+            group.add(iceMain, meltPool);
+        } else if (type === "hot_spring") {
+            const rockMat = stdMat(0x64748b);
+            for (let r = 0; r < 8; r++) {
+                const ang = (r / 8) * Math.PI * 2;
+                const stone = new THREE.Mesh(sculptOrganicSphere(0.18, 8, 6, 0.1, 0.65), rockMat);
+                stone.position.set(Math.cos(ang) * 0.54, 0.12, Math.sin(ang) * 0.54);
+                group.add(stone);
+            }
+            const pool = new THREE.Mesh(new THREE.CylinderGeometry(0.50, 0.52, 0.08, 18), stdMat(0x22d3ee, { roughness: 0.12, emissive: 0x0891b2, emissiveIntensity: 0.34 }));
+            pool.position.y = 0.06;
+            group.add(pool);
+        } else if (type === "orchard_rows") {
+            [[-0.36, -0.32], [0.36, -0.32], [-0.36, 0.32], [0.36, 0.32]].forEach(function (pt) {
+                const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.065, 0.46, 8), stdMat(0x78350f));
+                tr.position.set(pt[0], 0.23, pt[1]);
+                const cr = new THREE.Mesh(sculptOrganicSphere(0.28, 10, 8, 0.08, 0.9), stdMat(0x16a34a));
+                cr.position.set(pt[0], 0.56, pt[1]);
+                const ap = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), stdMat(0xdc2626));
+                ap.position.set(pt[0] + 0.18, 0.54, pt[1] + 0.12);
+                group.add(tr, cr, ap);
+            });
+        } else if (type === "star_clearing") {
+            const ringBase = new THREE.Mesh(new THREE.CylinderGeometry(0.64, 0.70, 0.10, 20), stdMat(0x312e81));
+            ringBase.position.y = 0.06;
+            const starGroup = new THREE.Group();
+            const starMat = stdMat(0xfef08a, { emissive: 0xfacc15, emissiveIntensity: 0.75 });
+            [[-0.26, 0.74, -0.14], [0.02, 0.96, 0.04], [0.28, 0.78, 0.16]].forEach(function (st) {
+                const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), starMat);
+                star.position.set(st[0], st[1], st[2]);
+                starGroup.add(star);
+            });
+            group.add(ringBase, starGroup);
+            spinningDecor.push({ mesh: starGroup, speed: 0.9, bob: true, baseY: 0 });
+        } else if (type === "treehouse_library") {
+            const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.30, 1.05, 10), stdMat(0x78350f));
+            trunk.position.y = 0.52;
+            const cabin = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.56, 0.70), stdMat(0xb45309));
+            cabin.position.y = 1.24;
+            const roof = new THREE.Mesh(new THREE.ConeGeometry(0.68, 0.44, 4), stdMat(0x15803d));
+            roof.position.y = 1.72;
+            roof.rotation.y = Math.PI / 4;
+            group.add(trunk, cabin, roof);
+        } else if (type === "market_camp") {
+            [[-0.50, -0.34], [0.50, -0.34], [-0.50, 0.34], [0.50, 0.34]].forEach(function (pt) {
+                const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 1.05, 8), stdMat(0x78350f));
+                pole.position.set(pt[0], 0.52, pt[1]);
+                group.add(pole);
+            });
+            [0xea580c, 0xfef3c7, 0xea580c, 0xfef3c7].forEach(function (sc, idx) {
+                const strip = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.07, 0.86), stdMat(sc));
+                strip.position.set(-0.42 + idx * 0.28, 1.04, 0);
+                strip.rotation.x = 0.14;
+                group.add(strip);
+            });
+            const counter = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.38, 0.42), stdMat(0x92400e));
+            counter.position.set(0, 0.19, 0.10);
+            group.add(counter);
+        } else {
+            const leafMat = stdMat(0x15803d, { roughness: 0.82 });
+            const bMat = stdMat(0x312e81, { roughness: 0.35 });
+            [[-0.36, 0.32, 0.08, 0.42], [0.32, 0.30, -0.06, 0.38], [0, 0.38, -0.24, 0.46]].forEach(function (b, bIdx) {
+                const bush = new THREE.Mesh(sculptOrganicSphere(b[3], 12, 8, 0.10, 0.82), leafMat);
+                bush.position.set(b[0], b[1], b[2]);
+                group.add(bush);
+                for (let k = 0; k < 4; k++) {
+                    const ang = (k / 4) * Math.PI * 2 + bIdx;
+                    const berry = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), bMat);
+                    berry.position.set(b[0] + Math.cos(ang) * b[3] * 0.8, b[1] + 0.1, b[2] + Math.sin(ang) * b[3] * 0.8);
+                    group.add(berry);
+                }
+            });
+        }
+
+        group.add(createContactShadow(0.82));
+        group.position.set(x, y, z);
+        group.userData.interactInfo = {
+            isTile: true,
+            title: landmark ? (landmark.icon + " " + landmark.name) : "Trail Landmark",
+            fact: (landmark && landmark.inspectDesc) ? landmark.inspectDesc : "Solve a trail challenge when you land here!"
+        };
+        return group;
+    }
+
+    /* ------------------------------------------------------------------------
+       5. ARTICULATED 3D EXPLORER (FULL WARDROBE + SET REWARDS)
+       ------------------------------------------------------------------------ */
+    function createExplorerMesh(player, isSoloMode) {
+        const group = new THREE.Group();
+        const colors = window.PAWN_COLORS || [{ id: "emerald", hex: "#10b981", num: 0x10b981 }];
+        const avatars = window.AVATARS || [{ id: "owl", icon: "🦉" }];
+        const colorObj = colors.find(function (c) { return c.id === player.color; }) || colors[0];
+        const avatarObj = avatars.find(function (a) { return a.id === player.avatar; }) || avatars[0];
+
+        const hatItem = (typeof window.getEquippedItem === "function") ? window.getEquippedItem(player, "hat") : { id: "ranger", style: "ranger", color: 0xa16207 };
+        const scarfItem = (typeof window.getEquippedItem === "function") ? window.getEquippedItem(player, "scarf") : { id: "gold", color: 0xfbbf24 };
+        const packItem = (typeof window.getEquippedItem === "function") ? window.getEquippedItem(player, "pack") : { id: "brown", color: 0x8b5a2b };
+
+        const bootMat = stdMat(0x451a03, { roughness: 0.72 });
+        const pantsMat = stdMat(0x334155, { roughness: 0.82 });
+        const tunicMat = stdMat(colorObj.num, { roughness: 0.58 });
+        const skinMat = stdMat(0xfde68a, { roughness: 0.55 });
+        const scarfMat = stdMat(scarfItem.color || 0xfbbf24, { roughness: 0.7 });
+        const packMat = stdMat(packItem.color || 0x8b5a2b, { roughness: 0.75 });
+        const hasGloves = packItem.id === "climbing_pack";
+        const handMat = hasGloves ? stdMat(0xd97706, { roughness: 0.7 }) : skinMat;
+
+        const leftLeg = new THREE.Group();
+        const lThigh = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.10, 0.54, 10), pantsMat);
+        lThigh.position.y = -0.27;
+        const lBoot = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), bootMat);
+        lBoot.scale.set(0.95, 0.65, 1.35);
+        lBoot.position.set(0, -0.54, 0.05);
+        leftLeg.add(lThigh, lBoot);
+        leftLeg.position.set(-0.17, 0.62, 0);
+
+        const rightLeg = new THREE.Group();
+        const rThigh = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.10, 0.54, 10), pantsMat);
+        rThigh.position.y = -0.27;
+        const rBoot = lBoot.clone();
+        rightLeg.add(rThigh, rBoot);
+        rightLeg.position.set(0.17, 0.62, 0);
+        group.add(leftLeg, rightLeg);
+
+        const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.30, 0.70, 14), tunicMat);
+        torso.position.y = 0.98;
+        torso.castShadow = true;
+        group.add(torso);
+
+        const collar = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.065, 8, 16), scarfMat);
+        collar.rotation.x = Math.PI / 2;
+        collar.position.y = 1.32;
+        const tail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.36, 0.06), scarfMat);
+        tail.position.set(0.14, 1.15, -0.22);
+        tail.rotation.z = -0.22;
+        group.add(collar, tail);
+
+        const backpack = new THREE.Mesh(sculptOrganicSphere(0.28, 12, 10, 0.04, 1.2), packMat);
+        backpack.scale.set(0.95, 1.0, 0.65);
+        backpack.position.set(0, 1.00, -0.28);
+        backpack.castShadow = true;
+        group.add(backpack);
+        if (hasGloves) {
+            const rope = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.035, 8, 16), stdMat(0xfef3c7));
+            rope.position.set(0, 1.34, -0.28);
+            group.add(rope);
+        }
+
+        const leftArm = new THREE.Group();
+        const lArmM = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.075, 0.50, 10), tunicMat);
+        lArmM.position.y = -0.22;
+        const lHand = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8), handMat);
+        lHand.position.y = -0.49;
+        leftArm.add(lArmM, lHand);
+        leftArm.position.set(-0.34, 1.28, 0);
+
+        const rightArm = new THREE.Group();
+        const rArmM = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.075, 0.50, 10), tunicMat);
+        rArmM.position.y = -0.22;
+        const rHand = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8), handMat);
+        rHand.position.y = -0.49;
+        rightArm.add(rArmM, rHand);
+        rightArm.position.set(0.34, 1.28, 0);
+        group.add(leftArm, rightArm);
+
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.27, 16, 14), skinMat);
+        head.position.y = 1.60;
+        head.castShadow = true;
+        group.add(head);
+
+        const eyeMat = stdMat(0x0f172a, { roughness: 0.2 });
+        const lEye = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 8), eyeMat);
+        lEye.position.set(-0.09, 1.62, 0.24);
+        const rEye = lEye.clone();
+        rEye.position.x = 0.09;
+        group.add(lEye, rEye);
+
+        const hStyle = hatItem.style || "ranger";
+        const hCol = hatItem.color || 0xa16207;
+        if (hStyle === "beanie") {
+            const dome = new THREE.Mesh(new THREE.SphereGeometry(0.29, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.6), stdMat(hCol));
+            dome.position.y = 1.66;
+            const pom = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), stdMat(0xf8fafc));
+            pom.position.y = 1.98;
+            group.add(dome, pom);
+        } else if (hStyle === "cap") {
+            const dome = new THREE.Mesh(new THREE.SphereGeometry(0.28, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.56), stdMat(hCol));
+            dome.position.y = 1.66;
+            const visor = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.04, 0.25), stdMat(hCol));
+            visor.position.set(0, 1.72, 0.23);
+            group.add(dome, visor);
+        } else if (hStyle === "crown") {
+            const wreath = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.05, 8, 18), stdMat(0x4d7c0f));
+            wreath.rotation.x = Math.PI / 2;
+            wreath.position.y = 1.78;
+            group.add(wreath);
+            [0xfef08a, 0xf472b6, 0x38bdf8, 0xfb923c].forEach(function (fc, idx) {
+                const a = (idx / 4) * Math.PI * 2;
+                const fl = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 8), stdMat(fc));
+                fl.position.set(Math.cos(a) * 0.27, 1.81, Math.sin(a) * 0.27);
+                group.add(fl);
+            });
+        } else if (hStyle === "goggles") {
+            const strap = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.04, 8, 18), stdMat(0x1e293b));
+            strap.rotation.x = Math.PI / 2;
+            strap.position.y = 1.74;
+            const lensMat = stdMat(0xfbbf24, { metalness: 0.65, roughness: 0.2, emissive: 0xf59e0b, emissiveIntensity: 0.35 });
+            [-0.10, 0.10].forEach(function (gx) {
+                const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.07, 12), lensMat);
+                lens.rotation.x = Math.PI / 2;
+                lens.position.set(gx, 1.75, 0.25);
+                group.add(lens);
+            });
+            group.add(strap);
+        } else {
+            const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.48, 0.045, 18), stdMat(hCol));
+            brim.position.y = 1.78;
+            const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.26, 0.20, 16), stdMat(hCol));
+            crown.position.y = 1.89;
+            group.add(brim, crown);
+        }
+
+        if (!isSoloMode) {
+            const tag = createNameTagSprite(avatarObj.icon + " " + player.name, colorObj.hex);
+            tag.position.y = 2.24;
+            group.add(tag);
+        }
+
+        group.add(createContactShadow(0.45));
+        group.userData.limbs = { leftLeg: leftLeg, rightLeg: rightLeg, leftArm: leftArm, rightArm: rightArm };
+        group.userData.jumpTimer = 0;
+        group.userData.hopProgress = 1;
+        group.userData.hopFrom = new THREE.Vector3();
+        group.userData.hopTo = new THREE.Vector3();
+        group.userData.lastKey = "";
+        group.userData.squash = 0;
+        return group;
+    }
+
+    /* ------------------------------------------------------------------------
+       6. WORLD BUILDER, SCENE INIT & POINTER CONTROLS
+       ------------------------------------------------------------------------ */
+    function buildConnectedPathway(theme) {
+        const total = window.BOARD_TILES || 28;
+        const pathColor = theme.biome === "coast" ? 0xf5deb3 : (theme.biome === "gorge" ? 0xc27834 : 0xa17c4e);
+        const curbColor = theme.biome === "coast" ? 0xe7d3b0 : 0x94a3b8;
+        const pathMat = stdMat(pathColor, { roughness: 0.94 });
+        const curbMat = stdMat(curbColor, { roughness: 0.88 });
+
+        for (let i = 0; i < total - 1; i++) {
+            const p1 = getTileWorldPosition(i);
+            const p2 = getTileWorldPosition(i + 1);
+            const dir = p2.clone().sub(p1);
+            const side = new THREE.Vector3(-dir.z, 0, dir.x).normalize();
+
+            for (let s = 1; s <= 3; s++) {
+                const t = s / 4;
+                const px = p1.x + dir.x * t;
+                const pz = p1.z + dir.z * t;
+                const py = terrainHeight(px, pz);
+                const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.08, 0.08, 12), pathMat);
+                pad.position.set(px, py + 0.04, pz);
+                pad.receiveShadow = true;
+                scene.add(pad);
+
+                if (s === 2) {
+                    const edgeSide = (i % 2 === 0) ? 1 : -1;
+                    const cx = px + side.x * edgeSide * 1.15;
+                    const cz = pz + side.z * edgeSide * 1.15;
+                    const curb = new THREE.Mesh(sculptOrganicSphere(0.18, 8, 6, 0.14, 0.58), curbMat);
+                    curb.position.set(cx, terrainHeight(cx, cz) + 0.08, cz);
+                    scene.add(curb);
+                }
+            }
+        }
+    }
+
+    function buildLivingAtmosphere(theme) {
+        phase3SmokePuffs = [];
+        phase3Butterflies = [];
+        phase3FallingLeaves = [];
+
+        if (campfireWorldPos) {
+            for (let s = 0; s < 5; s++) {
+                const puff = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.18, 8, 6),
+                    new THREE.MeshBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.35, depthWrite: false })
+                );
+                puff.position.copy(campfireWorldPos);
+                puff.userData = { phase: s / 5 };
+                scene.add(puff);
+                phase3SmokePuffs.push(puff);
+            }
+        }
+
+        const bfCols = [0xfef08a, 0x38bdf8, 0xf472b6, 0xfb923c];
+        for (let b = 0; b < 5; b++) {
+            const bf = new THREE.Group();
+            const mat = new THREE.MeshBasicMaterial({ color: bfCols[b % bfCols.length], side: THREE.DoubleSide });
+            const wL = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.16), mat);
+            wL.position.x = -0.11;
+            const wR = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.16), mat);
+            wR.position.x = 0.11;
+            bf.add(wL, wR);
+            const anchor = getTileWorldPosition(3 + b * 4);
+            bf.position.set(anchor.x + (b % 2 === 0 ? 2.4 : -2.4), anchor.y + 1.5, anchor.z);
+            bf.userData = { anchor: anchor, wL: wL, wR: wR, phase: b * 1.3 };
+            scene.add(bf);
+            phase3Butterflies.push(bf);
+        }
+
+        const leafCol = theme.biome === "gorge" ? 0xf59e0b : (theme.biome === "coast" ? 0xfef3c7 : 0x86efac);
+        const leafMat = new THREE.MeshBasicMaterial({ color: leafCol, side: THREE.DoubleSide });
+        for (let l = 0; l < 18; l++) {
+            const leaf = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.14), leafMat);
+            const baseZ = 22 - (l / 18) * 62;
+            const baseX = trailCenterX(baseZ) + (Math.random() - 0.5) * 14;
+            const minY = terrainHeight(baseX, baseZ) + 0.4;
+            leaf.position.set(baseX, minY + 2 + Math.random() * 6, baseZ);
+            leaf.userData = { baseX: baseX, minY: minY, speed: 0.45 + Math.random() * 0.45, phase: Math.random() * 6 };
+            scene.add(leaf);
+            phase3FallingLeaves.push(leaf);
+        }
+    }
+
+    function initThreeScene() {
+        const container = document.getElementById("three-container");
+        if (!container || typeof THREE === "undefined") return;
+        if (animFrameId) cancelAnimationFrame(animFrameId);
+        if (!scene) scene = new THREE.Scene();
+        if (!worldClock) worldClock = new THREE.Clock();
+
+        const w = container.clientWidth || window.innerWidth || 800;
+        const h = container.clientHeight || window.innerHeight || 600;
+        if (!camera) {
+            camera = new THREE.PerspectiveCamera(48, w / h, 0.1, 280);
+            camera.position.set(0, 12, 18);
+        } else {
+            camera.aspect = w / h;
+            camera.updateProjectionMatrix();
+        }
+
+        if (!renderer) {
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 1.12;
+            container.innerHTML = "";
+            container.appendChild(renderer.domElement);
+            setupCameraPointerControls(renderer.domElement);
+        }
+        renderer.setSize(w, h);
+        if (!raycaster) raycaster = new THREE.Raycaster();
+        if (!pointerVec) pointerVec = new THREE.Vector2();
+        if (!resizeBound) {
+            window.addEventListener("resize", onThreeResize);
+            resizeBound = true;
+        }
+
+        rebuildWildernessWorld();
+        animateThree();
+    }
+
+    function rebuildWildernessWorld() {
+        if (!scene) return;
+        disposeSceneResources();
+
+        tileMeshes = [];
+        specialTileSprites = [];
+        pawnMeshes = {};
+        interactiveWorldProps = [];
+        animatedWildlife = [];
+        driftingClouds = [];
+        worldParticles = [];
+        spinningDecor = [];
+        sideTrailMeshes = {};
+        sideTrailWorldPos = {};
+        waterMesh = null;
+        campfireFlame = null;
+        campfireWorldPos = null;
+        summitFlagMesh = null;
+        activeStoneRing = null;
+        hiddenRelicGroup = null;
+
+        const gs = window.gameState || { level: 1, boardTiles: [], sideTrails: [], players: [], solvedTiles: [], solvedSideStones: [], hiddenItemsFound: [] };
+        const theme = (typeof window.getCurrentRealmTheme === "function")
+            ? window.getCurrentRealmTheme()
+            : { name: "Whispering Cedar Valley", biome: "valley", skyTop: "#38bdf8", skyHorizon: "#bae6fd", fog: 0xbae6fd, ground: 0x3b7a42, mountain: 0x475569, water: 0x0284c7, stoneTint: 0xd6d3d1 };
+
+        if (typeof window.setAudioBiome === "function") window.setAudioBiome(theme.biome);
+
+        worldWaterCfg = theme.biome === "gorge"
+            ? null
+            : { cx: function (z) { return theme.biome === "coast" ? -26 : (-17 + Math.sin(z * 0.05) * 3); }, half: theme.biome === "coast" ? 16 : 6.5 };
+
+        const envTex = createSkyTexture(theme);
+        scene.background = envTex;
+        scene.environment = envTex;
+        scene.fog = new THREE.FogExp2(theme.fog || 0xbae6fd, 0.0076);
+
+        hemiLight = new THREE.HemisphereLight(0xf0f9ff, theme.ground || 0x3b7a42, 0.9);
+        scene.add(hemiLight);
+
+        sunLight = new THREE.DirectionalLight(0xfffbeb, 1.25);
+        sunLight.position.set(28, 46, 24);
+        sunLight.castShadow = true;
+        sunLight.shadow.mapSize.width = 1024;
+        sunLight.shadow.mapSize.height = 1024;
+        scene.add(sunLight);
+
+        const rimLight = new THREE.DirectionalLight(0xbae6fd, 0.32);
+        rimLight.position.set(-24, 18, -32);
+        scene.add(rimLight);
+
+        const tex = getSurfaceTextures();
+
+        // Rising Organic Terrain
+        const groundGeo = new THREE.PlaneGeometry(180, 175, 48, 48);
+        groundGeo.rotateX(-Math.PI / 2);
+        const gPos = groundGeo.attributes.position;
+        for (let i = 0; i < gPos.count; i++) {
+            const gx = gPos.getX(i);
+            const gz = gPos.getZ(i) - 10;
+            gPos.setZ(i, gz);
+            gPos.setY(i, terrainHeight(gx, gz));
+        }
+        groundGeo.computeVertexNormals();
+        const ground = new THREE.Mesh(
+            groundGeo,
+            stdMat(theme.ground || 0x3b7a42, {
+                bumpMap: theme.biome === "gorge" ? tex.stoneBump : tex.grassBump,
+                bumpScale: 0.08,
+                roughness: 0.94
+            })
+        );
+        ground.receiveShadow = true;
+        scene.add(ground);
+
+        // Water Surface for Valley & Coast
+        if (worldWaterCfg) {
+            const wWidth = theme.biome === "coast" ? 42 : 16;
+            const wX = theme.biome === "coast" ? -28 : -18;
+            waterMesh = new THREE.Mesh(
+                new THREE.PlaneGeometry(wWidth, 165),
+                new THREE.MeshPhysicalMaterial({
+                    color: theme.water || 0x0284c7,
+                    map: tex.waterMap,
+                    roughness: 0.14,
+                    clearcoat: 0.85
+                })
+            );
+            waterMesh.rotation.x = -Math.PI / 2;
+            waterMesh.position.set(wX, 2.2, -10);
+            scene.add(waterMesh);
+        }
+
+        // Distant Alpine Peaks
+        const peakMat = stdMat(theme.mountain || 0x475569, { roughness: 0.88 });
+        const snowMat = stdMat(theme.biome === "gorge" ? 0xfde68a : 0xf8fafc, { roughness: 0.6 });
+        for (let m = -5; m <= 5; m++) {
+            const h = 20 + (Math.abs(m) % 3) * 5.5;
+            const cone = new THREE.Mesh(new THREE.ConeGeometry(13.5, h, 10), peakMat);
+            cone.position.set(m * 16, h / 2 + 2, -62 - (Math.abs(m) % 2) * 6);
+            const cap = new THREE.Mesh(new THREE.ConeGeometry(4.6, h * 0.34, 10), snowMat);
+            cap.position.set(m * 16, h * 0.83 + 2, -62 - (Math.abs(m) % 2) * 6);
+            scene.add(cone, cap);
+        }
+
+        // Connected Dirt & Curbstone Pathway
+        buildConnectedPathway(theme);
+
+        // Base Camp & Summit Tower
+        const baseCamp = createBaseCamp(getTileWorldPosition(0));
+        scene.add(baseCamp);
+        interactiveWorldProps.push(baseCamp);
+        scene.add(createSummitTower(getTileWorldPosition((window.BOARD_TILES || 28) - 1)));
+
+        // Active Stone Highlight Ring
+        activeStoneRing = new THREE.Mesh(
+            new THREE.RingGeometry(1.48, 1.74, 32),
+            new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.85, side: THREE.DoubleSide })
+        );
+        activeStoneRing.rotation.x = -Math.PI / 2;
+        scene.add(activeStoneRing);
+
+        // 28 Stepping Stones (Fix 2: ZERO plain number sprites; icon-only low markers on special tiles!)
+        const stoneTints = {
+            start: 0x34d399,
+            summit: 0xfbbf24,
+            fork: 0x2dd4bf,
+            hazard: 0xf87171,
+            gem: 0x7dd3fc,
+            challenge: theme.stoneTint || 0xd6d3d1
+        };
+        const solvedSet = new Set(gs.solvedTiles || []);
+
+        for (let i = 0; i < gs.boardTiles.length; i++) {
+            const tile = gs.boardTiles[i];
+            const pos = getTileWorldPosition(i);
+            const isSolved = solvedSet.has(i);
+            const lm = (tile.type === "landmark" && typeof window.getTrailLandmarkById === "function")
+                ? window.getTrailLandmarkById(tile.landmarkId)
+                : null;
+            const baseHex = isSolved ? 0x86efac : ((lm && lm.stoneTint) ? lm.stoneTint : (stoneTints[tile.type] || 0xd6d3d1));
+
+            const slab = new THREE.Mesh(
+                new THREE.CylinderGeometry(1.36, 1.58, 0.42, 28),
+                stdMat(baseHex, { bumpMap: tex.stoneBump, bumpScale: 0.04, roughness: 0.84 })
+            );
+            slab.position.set(pos.x, pos.y + 0.16, pos.z);
+            slab.receiveShadow = true;
+            slab.userData.interactInfo = {
+                isTile: true,
+                title: "Tile " + (i + 1) + " · " + tile.label,
+                fact: (lm && lm.inspectDesc) ? lm.inspectDesc :
+                    (tile.type === "gem" ? "Quartz Vein: Solve a question to mine +12 Gems (+20 for Prospectors)!" :
+                    tile.type === "hazard" ? "Loose Gravel: Slides back 2 tiles once unless protected by a Safety Helmet." :
+                    tile.type === "fork" ? "Trail Fork: Choose High Ridge Shortcut, Valley Path, or Scenic Side Trail!" :
+                    tile.type === "summit" ? "Summit Peak: Solve at least 3 questions in this realm to unlock Summit Peak!" :
+                    "Trail Stone: Solve an Ontario curriculum puzzle when you land here.")
+            };
+            scene.add(slab);
+            tileMeshes.push(slab);
+            interactiveWorldProps.push(slab);
+
+            if (tile.type !== "challenge") {
+                const spIcon = tile.type === "start" ? "⛺" :
+                    tile.type === "summit" ? "🏔️" :
+                    tile.type === "gem" ? "💎" :
+                    tile.type === "hazard" ? "⚠️" :
+                    tile.type === "fork" ? "🔀" :
+                    (lm ? lm.icon : "🌿");
+                const sp = createCompactLandmarkSprite(spIcon, (lm && lm.mapHex) ? lm.mapHex : "#fde047");
+                sp.position.set(pos.x, pos.y + 1.68, pos.z);
+                sp.userData = { tileIndex: i, baseY: pos.y + 1.68 };
+                scene.add(sp);
+                specialTileSprites.push(sp);
+            }
+
+            if (lm) {
+                const side = i % 2 === 0 ? 1 : -1;
+                const px = pos.x + side * 2.45;
+                const pz = pos.z;
+                const prop = createTrailLandmarkProp(lm, px, terrainHeight(px, pz), pz);
+                scene.add(prop);
+                interactiveWorldProps.push(prop);
+            }
+
+            if (i % 2 === 0 && theme.biome !== "gorge") {
+                const side = i % 4 === 0 ? -1 : 1;
+                const tx = pos.x + side * (6.8 + (i % 3) * 1.4);
+                const tz = pos.z;
+                const tree = theme.biome === "coast"
+                    ? createCoastalPalmTree(tx, terrainHeight(tx, tz), tz, 0.95 + (i % 2) * 0.2)
+                    : createPineTree(tx, terrainHeight(tx, tz), tz, 0.95 + (i % 2) * 0.22);
+                scene.add(tree);
+                interactiveWorldProps.push(tree);
+            }
+        }
+
+        // Fix 7b: 2–3 Stone Scenic Side-Trail Loops off Trail Forks
+        const solvedSideSet = new Set(gs.solvedSideStones || []);
+        (gs.sideTrails || []).forEach(function (st) {
+            const pStart = getTileWorldPosition(st.forkIndex);
+            const pEnd = getTileWorldPosition(st.rejoinIndex);
+            const count = st.tiles.length;
+            const sideDir = st.side || 1;
+            const waypoints = [pStart];
+
+            for (let s = 0; s < count; s++) {
+                const frac = (s + 1) / (count + 1);
+                const arcOut = Math.sin(frac * Math.PI) * 5.2 * sideDir;
+                const sx = pStart.x + (pEnd.x - pStart.x) * frac + arcOut;
+                const sz = pStart.z + (pEnd.z - pStart.z) * frac;
+                const sy = terrainHeight(sx, sz);
+                const sPos = new THREE.Vector3(sx, sy, sz);
+                waypoints.push(sPos);
+
+                const sKey = st.id + ":" + s;
+                sideTrailWorldPos[sKey] = sPos;
+                const sTile = st.tiles[s];
+                const lm = (sTile.type === "landmark" && typeof window.getTrailLandmarkById === "function")
+                    ? window.getTrailLandmarkById(sTile.landmarkId)
+                    : null;
+                const colHex = solvedSideSet.has(sKey) ? 0x86efac : ((lm && lm.stoneTint) ? lm.stoneTint : 0xd8b4fe);
+
+                const slab = new THREE.Mesh(
+                    new THREE.CylinderGeometry(1.22, 1.42, 0.38, 24),
+                    stdMat(colHex, { bumpMap: tex.stoneBump, bumpScale: 0.04, roughness: 0.84 })
+                );
+                slab.position.set(sx, sy + 0.14, sz);
+                slab.receiveShadow = true;
+                slab.userData.interactInfo = {
+                    isTile: true,
+                    title: "🌿 Side Trail · " + sTile.label,
+                    fact: (lm && lm.inspectDesc) ? lm.inspectDesc : "Optional scenic side-trail stone!"
+                };
+                scene.add(slab);
+                sideTrailMeshes[sKey] = slab;
+                interactiveWorldProps.push(slab);
+
+                const sp = createCompactLandmarkSprite(sTile.icon || "🌿", (lm && lm.mapHex) ? lm.mapHex : "#c084fc");
+                sp.position.set(sx, sy + 1.62, sz);
+                sp.userData = { sideKey: sKey, baseY: sy + 1.62 };
+                scene.add(sp);
+                specialTileSprites.push(sp);
+
+                if (lm) {
+                    const px = sx + sideDir * 2.15;
+                    const prop = createTrailLandmarkProp(lm, px, terrainHeight(px, sz), sz);
+                    scene.add(prop);
+                    interactiveWorldProps.push(prop);
+                }
+            }
+            waypoints.push(pEnd);
+
+            const pathMat = stdMat(0xc4b5fd, { roughness: 0.9 });
+            for (let w = 0; w < waypoints.length - 1; w++) {
+                const a = waypoints[w], b = waypoints[w + 1];
+                for (let k = 1; k <= 2; k++) {
+                    const f = k / 3;
+                    const px = a.x + (b.x - a.x) * f;
+                    const pz = a.z + (b.z - a.z) * f;
+                    const dot = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.52, 0.07, 10), pathMat);
+                    dot.position.set(px, terrainHeight(px, pz) + 0.04, pz);
+                    scene.add(dot);
+                }
+            }
+        });
+
+        // Fix 5b: Off-Trail Hidden Ranger Field Cache (1 per realm if not yet collected)
+        const curLvl = gs.level || 1;
+        const alreadyFoundRelic = Array.isArray(gs.hiddenItemsFound) && gs.hiddenItemsFound.indexOf(curLvl) !== -1;
+        if (!alreadyFoundRelic) {
+            const anchorTile = getTileWorldPosition(7 + ((curLvl * 5) % 14));
+            const rSide = (curLvl % 2 === 0) ? -1 : 1;
+            const rx = anchorTile.x + rSide * 6.4;
+            const rz = anchorTile.z;
+            hiddenRelicGroup = createHiddenRealmRelic(rx, terrainHeight(rx, rz), rz, curLvl);
+            scene.add(hiddenRelicGroup);
+            interactiveWorldProps.push(hiddenRelicGroup);
+        }
+
+        // Cairn + Wildlife (Hawks, Beaver, Deer)
+        const cairnTile = getTileWorldPosition(18);
+        const cairnX = cairnTile.x - 4.2;
+        const cairn = createCairn(cairnX, terrainHeight(cairnX, cairnTile.z), cairnTile.z);
+        scene.add(cairn);
+        interactiveWorldProps.push(cairn);
+
+        const beaverTile = getTileWorldPosition(6);
+        const bx = beaverTile.x - 5.2;
+        const beaver = createRiverbankBeaver(bx, terrainHeight(bx, beaverTile.z), beaverTile.z);
+        scene.add(beaver);
+        animatedWildlife.push(beaver);
+        interactiveWorldProps.push(beaver);
+
+        const deerTile = getTileWorldPosition(14);
+        const dx = deerTile.x + 5.2;
+        const deer = createWoodlandDeer(dx, terrainHeight(dx, deerTile.z), deerTile.z);
+        scene.add(deer);
+        animatedWildlife.push(deer);
+        interactiveWorldProps.push(deer);
+
+        for (let hIdx = 0; hIdx < 3; hIdx++) {
+            const hawk = new THREE.Group();
+            const wMat = stdMat(0x78350f, { roughness: 0.65 });
+            const body = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.72, 8), wMat);
+            body.rotation.x = Math.PI / 2;
+            const lW = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.04, 0.28), wMat);
+            lW.position.x = -0.48;
+            const rW = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.04, 0.28), wMat);
+            rW.position.x = 0.48;
+            hawk.add(body, lW, rW);
+            hawk.position.set(0, 10 + hIdx * 1.8, 12 - hIdx * 18);
+            hawk.userData = {
+                animType: "hawk",
+                baseZ: 12 - hIdx * 18,
+                baseY: 10 + hIdx * 1.8,
+                phase: hIdx * 2.1,
+                leftWing: lW,
+                rightWing: rW,
+                interactInfo: {
+                    title: "Red-Tailed Valley Hawk",
+                    fact: "Hawks ride rising warm air currents called thermals so they can soar for hours without flapping!"
+                }
+            };
+            scene.add(hawk);
+            animatedWildlife.push(hawk);
+            interactiveWorldProps.push(hawk);
+        }
+
+        // Drifting Clouds & Living Atmosphere
+        const cloudMat = stdMat(0xffffff, { roughness: 0.95 });
+        for (let c = 0; c < 7; c++) {
+            const cl = new THREE.Group();
+            for (let p = 0; p < 3; p++) {
+                const puff = new THREE.Mesh(sculptOrganicSphere(2.1 - p * 0.2, 10, 8, 0.08, 0.58), cloudMat);
+                puff.position.set((p - 1) * 1.8, (p % 2) * 0.35, 0);
+                cl.add(puff);
+            }
+            cl.position.set(-42 + c * 14, 24 + (c % 3) * 3, 14 - c * 11);
+            cl.userData.speed = 0.3 + (c % 3) * 0.14;
+            scene.add(cl);
+            driftingClouds.push(cl);
+        }
+
+        buildLivingAtmosphere(theme);
+        rebuildExplorerPawns();
+    }
+
+    function rebuildExplorerPawns() {
+        if (!scene) return;
+        Object.values(pawnMeshes).forEach(function (mesh) { scene.remove(mesh); });
+        pawnMeshes = {};
+
+        const players = (window.gameState && window.gameState.players) ? window.gameState.players : [];
+        const isSolo = players.length <= 1;
+        players.forEach(function (p, idx) {
+            const mesh = createExplorerMesh(p, isSolo);
+            const targetPos = getPlayerTargetWorldPos(p, idx, players.length);
+            mesh.position.set(targetPos.x, targetPos.y + 0.36, targetPos.z);
+            mesh.rotation.y = Math.PI;
+            mesh.userData.lastKey = (p.sideTrail && p.sideTrail.id) ? (p.sideTrail.id + ":" + p.sideTrail.step) : ("m:" + (p.position || 0));
+            scene.add(mesh);
+            pawnMeshes[p.id] = mesh;
+        });
+    }
+
+    function markTileConquered(tileIndex) {
+        const slab = tileMeshes[tileIndex];
+        if (!slab || !slab.material) return;
+        slab.material.color.setHex(0x86efac);
+    }
+
+    function markSideTrailConquered(sideKey) {
+        const slab = sideTrailMeshes[sideKey];
+        if (!slab || !slab.material) return;
+        slab.material.color.setHex(0x86efac);
+    }
+
+    function hideCurrentRealmRelic() {
+        if (hiddenRelicGroup) {
+            hiddenRelicGroup.visible = false;
+        }
+    }
+
+    /* ------------------------------------------------------------------------
+       7. ANIMATION LOOP (GROUNDED STONE-TO-STONE HOP, LIVING WORLD & PAUSE)
+       ------------------------------------------------------------------------ */
+    function animateThree() {
+        animFrameId = requestAnimationFrame(animateThree);
+        if (worldPaused || !renderer || !scene || !camera) return;
+
+        const dt = worldClock ? Math.min(0.05, worldClock.getDelta()) : 0.016;
+        const nowSec = performance.now() * 0.001;
+
+        if (waterMesh && waterMesh.material.map) waterMesh.material.map.offset.y -= 0.003;
+        if (campfireFlame) {
+            campfireFlame.scale.y = 0.85 + Math.sin(nowSec * 14) * 0.18;
+            campfireFlame.rotation.y = nowSec * 3;
+        }
+        if (summitFlagMesh) summitFlagMesh.rotation.y = Math.sin(nowSec * 5) * 0.25;
+
+        driftingClouds.forEach(function (c) {
+            c.position.x += c.userData.speed * dt * 2.4;
+            if (c.position.x > 65) c.position.x = -65;
+        });
+
+        spinningDecor.forEach(function (sd) {
+            if (!sd.mesh) return;
+            sd.mesh.rotation.y += sd.speed * dt;
+            if (sd.bob) sd.mesh.position.y = sd.baseY + Math.sin(nowSec * 2.5) * 0.12;
+        });
+
+        phase3SmokePuffs.forEach(function (puff) {
+            puff.userData.phase = (puff.userData.phase + dt * 0.26) % 1;
+            const p = puff.userData.phase;
+            if (campfireWorldPos) {
+                puff.position.set(
+                    campfireWorldPos.x + Math.sin(nowSec * 1.4 + p * 6) * 0.28,
+                    campfireWorldPos.y + p * 2.8,
+                    campfireWorldPos.z + Math.cos(nowSec * 1.1 + p * 5) * 0.22
+                );
+            }
+            puff.scale.setScalar(0.7 + p * 1.6);
+            if (puff.material) puff.material.opacity = Math.sin(p * Math.PI) * 0.34;
+        });
+
+        phase3Butterflies.forEach(function (bf) {
+            const u = bf.userData;
+            const t = nowSec * 1.4 + u.phase;
+            bf.position.set(
+                u.anchor.x + Math.cos(t) * 2.3,
+                u.anchor.y + 1.3 + Math.sin(t * 2.2) * 0.45,
+                u.anchor.z + Math.sin(t) * 2.1
+            );
+            bf.rotation.y = -t;
+            const flap = Math.sin(nowSec * 18 + u.phase) * 0.75;
+            u.wL.rotation.y = flap;
+            u.wR.rotation.y = -flap;
+        });
+
+        phase3FallingLeaves.forEach(function (leaf) {
+            const u = leaf.userData;
+            leaf.position.y -= u.speed * dt;
+            leaf.position.x = u.baseX + Math.sin(nowSec * 1.5 + u.phase) * 0.9;
+            leaf.rotation.z = Math.sin(nowSec * 2 + u.phase) * 0.7;
+            if (leaf.position.y < u.minY) leaf.position.y = u.minY + 6.5;
+        });
+
+        for (let i = worldParticles.length - 1; i >= 0; i--) {
+            const pt = worldParticles[i];
+            pt.userData.life -= dt;
+            if (pt.userData.life <= 0) {
+                scene.remove(pt);
+                if (pt.geometry) pt.geometry.dispose();
+                if (pt.material) pt.material.dispose();
+                worldParticles.splice(i, 1);
+            } else {
+                pt.position.x += pt.userData.vx * dt;
+                pt.position.y += pt.userData.vy * dt;
+                pt.position.z += pt.userData.vz * dt;
+                pt.userData.vy -= 5.2 * dt;
+                pt.scale.setScalar(Math.max(0.05, pt.userData.life / pt.userData.maxLife));
+            }
+        }
+
+        animatedWildlife.forEach(function (w) {
+            if (w.userData.animType === "hawk") {
+                const t = nowSec * 0.7 + w.userData.phase;
+                w.position.x = Math.cos(t) * 9.5;
+                w.position.z = w.userData.baseZ + Math.sin(t) * 6.5;
+                w.position.y = w.userData.baseY + Math.sin(t * 2) * 0.4;
+                w.rotation.y = -t;
+                const fl = Math.sin(nowSec * 6 + w.userData.phase) * 0.22;
+                w.userData.leftWing.rotation.z = fl;
+                w.userData.rightWing.rotation.z = -fl;
+            } else if (w.userData.animType === "beaver") {
+                w.rotation.y = Math.sin(nowSec * 1.3 + w.userData.phase) * 0.25;
+            } else if (w.userData.animType === "deer") {
+                w.position.y = w.userData.baseY + Math.abs(Math.sin(nowSec * 1.8 + w.userData.phase)) * 0.05;
+            }
+        });
+
+        const gs = window.gameState;
+        const players = (gs && gs.players) ? gs.players : [];
+        const activePlayer = players[gs ? gs.currentTurnIndex : 0] || players[0];
+
+        if (activePlayer) {
+            const totalTiles = (window.BOARD_TILES || 28) - 1;
+            const progress = Math.min(1, (activePlayer.position || 0) / totalTiles);
+
+            if (sunLight) {
+                const sunAng = 0.35 + progress * 1.05;
+                sunLight.position.set(Math.cos(sunAng) * 34, 42 - progress * 15, 22 - progress * 18);
+                sunLight.color.setRGB(1.0, 0.98 - progress * 0.14, 0.92 - progress * 0.32);
+            }
+
+            const activePos = getPlayerTargetWorldPos(activePlayer, gs.currentTurnIndex || 0, 1);
+            if (activeStoneRing) {
+                activeStoneRing.position.set(activePos.x, activePos.y + 0.39, activePos.z);
+                const pulse = 1 + Math.sin(nowSec * 4) * 0.06;
+                activeStoneRing.scale.set(pulse, pulse, 1);
+            }
+
+            // Gently lift/fade special icon when explorer stands on that stone
+            const activeSideKey = (activePlayer.sideTrail && activePlayer.sideTrail.id)
+                ? (activePlayer.sideTrail.id + ":" + (activePlayer.sideTrail.step || 0))
+                : "";
+            specialTileSprites.forEach(function (sp) {
+                const occupied = (sp.userData.sideKey && sp.userData.sideKey === activeSideKey) ||
+                    (!activeSideKey && sp.userData.tileIndex === (activePlayer.position || 0));
+                sp.position.y = sp.userData.baseY + (occupied ? 0.85 : 0) + Math.sin(nowSec * 2.2) * 0.05;
+                if (sp.material) sp.material.opacity = occupied ? 0.32 : 0.94;
+            });
+
+            // Grounded stone-to-stone hop (arc height 0.52) + landing puff + Trail Keeper sparkles
+            const isKeeper = (typeof window.isTrailKeeperUnlocked === "function") && window.isTrailKeeperUnlocked();
+            players.forEach(function (p, idx) {
+                const pawn = pawnMeshes[p.id];
+                if (!pawn) return;
+                const key = (p.sideTrail && p.sideTrail.id) ? (p.sideTrail.id + ":" + (p.sideTrail.step || 0)) : ("m:" + (p.position || 0));
+                const target = getPlayerTargetWorldPos(p, idx, players.length);
+                target.y += 0.36;
+
+                if (pawn.userData.lastKey !== key) {
+                    pawn.userData.lastKey = key;
+                    pawn.userData.hopFrom.copy(pawn.position);
+                    pawn.userData.hopTo.copy(target);
+                    pawn.userData.hopProgress = 0;
+                }
+
+                let hopY = 0;
+                if (pawn.userData.hopProgress < 1) {
+                    pawn.userData.hopProgress = Math.min(1, pawn.userData.hopProgress + dt * 4.4);
+                    const t = pawn.userData.hopProgress;
+                    pawn.position.lerpVectors(pawn.userData.hopFrom, pawn.userData.hopTo, t);
+                    hopY = Math.sin(t * Math.PI) * 0.52;
+                    pawn.position.y += hopY;
+                    const dx = pawn.userData.hopTo.x - pawn.userData.hopFrom.x;
+                    const dz = pawn.userData.hopTo.z - pawn.userData.hopFrom.z;
+                    if (Math.hypot(dx, dz) > 0.05) pawn.rotation.y = Math.atan2(dx, dz);
+
+                    if (t >= 1) {
+                        pawn.userData.squash = 0.22;
+                        spawnBurst(pawn.position, {
+                            count: isKeeper ? 9 : 5,
+                            colors: isKeeper ? [0xfde047, 0xfbbf24, 0xffffff] : [0xe7e5e4, 0xd6d3d1],
+                            speed: 1.5,
+                            life: 0.45,
+                            shape: "sphere"
+                        });
+                    }
+                } else {
+                    pawn.position.lerp(target, 0.2);
+                }
+
+                if (pawn.userData.jumpTimer > 0) {
+                    pawn.userData.jumpTimer = Math.max(0, pawn.userData.jumpTimer - dt * 1.4);
+                    pawn.position.y += Math.sin(pawn.userData.jumpTimer * Math.PI) * 1.1;
+                }
+
+                pawn.userData.squash += (0 - pawn.userData.squash) * Math.min(1, dt * 10);
+                const sq = pawn.userData.squash;
+                pawn.scale.set(1 + sq * 0.45, 1 - sq, 1 + sq * 0.45);
+
+                const limbs = pawn.userData.limbs;
+                if (limbs) {
+                    if (pawn.userData.jumpTimer > 0) {
+                        limbs.leftArm.rotation.x = -2.3;
+                        limbs.rightArm.rotation.x = -2.3;
+                    } else if (pawn.userData.hopProgress < 1) {
+                        const stride = Math.sin(pawn.userData.hopProgress * Math.PI * 2) * 0.65;
+                        limbs.leftLeg.rotation.x = stride;
+                        limbs.rightLeg.rotation.x = -stride;
+                        limbs.leftArm.rotation.x = -stride * 0.65;
+                        limbs.rightArm.rotation.x = stride * 0.65;
+                    } else {
+                        limbs.leftLeg.rotation.x *= 0.82;
+                        limbs.rightLeg.rotation.x *= 0.82;
+                        limbs.leftArm.rotation.x *= 0.82;
+                        limbs.rightArm.rotation.x *= 0.82;
+                    }
+                }
+            });
+
+            // Camera Follow / Wardrobe Close-Up / Micro-Shake
+            let shakeX = 0, shakeY = 0;
+            if (cameraOrbit.shakeTimer > 0) {
+                cameraOrbit.shakeTimer = Math.max(0, cameraOrbit.shakeTimer - dt);
+                shakeX = (Math.random() - 0.5) * 0.4 * cameraOrbit.shakeTimer;
+                shakeY = (Math.random() - 0.5) * 0.3 * cameraOrbit.shakeTimer;
+            }
+
+            if (gs.wardrobeView && pawnMeshes[activePlayer.id]) {
+                const pPos = pawnMeshes[activePlayer.id].position;
+                camera.position.lerp(new THREE.Vector3(pPos.x, pPos.y + 1.5, pPos.z + 3.6), 0.14);
+                camera.lookAt(pPos.x, pPos.y + 1.15, pPos.z);
+            } else {
+                const dist = 11.6 * cameraOrbit.zoom;
+                const horiz = Math.cos(cameraOrbit.pitch) * dist;
+                const camX = activePos.x + Math.sin(cameraOrbit.yaw) * horiz + shakeX;
+                const camY = activePos.y + 1.85 + Math.sin(cameraOrbit.pitch) * dist + shakeY;
+                const camZ = activePos.z + Math.cos(cameraOrbit.yaw) * horiz;
+                camera.position.lerp(new THREE.Vector3(camX, camY, camZ), 0.12);
+                camera.lookAt(activePos.x, activePos.y + 1.25, activePos.z - 2.2);
+            }
+        }
+
+        renderer.render(scene, camera);
+    }
+
+    /* ------------------------------------------------------------------------
+       8. POINTER ORBIT, TAP-TO-SPOT, 2D TRAIL MAP & CORNER DICE POPUP
+       ------------------------------------------------------------------------ */
+    function setupCameraPointerControls(canvasEl) {
+        canvasEl.addEventListener("pointerdown", function (e) {
+            cameraOrbit.isDragging = true;
+            cameraOrbit.dragMoved = false;
+            cameraOrbit.lastX = e.clientX;
+            cameraOrbit.lastY = e.clientY;
+        });
+
+        window.addEventListener("pointermove", function (e) {
+            if (!cameraOrbit.isDragging) return;
+            const dx = e.clientX - cameraOrbit.lastX;
+            const dy = e.clientY - cameraOrbit.lastY;
+            if (Math.hypot(dx, dy) > 4) cameraOrbit.dragMoved = true;
+            cameraOrbit.yaw -= dx * 0.0075;
+            cameraOrbit.pitch = Math.max(0.16, Math.min(1.12, cameraOrbit.pitch + dy * 0.0065));
+            cameraOrbit.lastX = e.clientX;
+            cameraOrbit.lastY = e.clientY;
+        });
+
+        window.addEventListener("pointerup", function (e) {
+            if (cameraOrbit.isDragging && !cameraOrbit.dragMoved) handleWorldTap(e);
+            cameraOrbit.isDragging = false;
+        });
+
+        canvasEl.addEventListener("wheel", function (e) {
+            e.preventDefault();
+            cameraOrbit.zoom = Math.max(0.55, Math.min(1.85, cameraOrbit.zoom + e.deltaY * 0.001));
+        }, { passive: false });
+
+        canvasEl.addEventListener("touchmove", function (e) {
+            if (e.touches && e.touches.length === 2) {
+                const dist = Math.hypot(
+                    e.touches[0].clientX - e.touches[1].clientX,
+                    e.touches[0].clientY - e.touches[1].clientY
+                );
+                if (cameraOrbit.lastPinchDist > 0) {
+                    cameraOrbit.zoom = Math.max(0.55, Math.min(1.85, cameraOrbit.zoom + (cameraOrbit.lastPinchDist - dist) * 0.004));
+                }
+                cameraOrbit.lastPinchDist = dist;
+            }
+        }, { passive: true });
+
+        canvasEl.addEventListener("touchend", function () { cameraOrbit.lastPinchDist = 0; });
+    }
+
+    function handleWorldTap(event) {
+        if (!renderer || !camera || !raycaster || interactiveWorldProps.length === 0) return;
+        const rect = renderer.domElement.getBoundingClientRect();
+        pointerVec.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+        pointerVec.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(pointerVec, camera);
+        const hits = raycaster.intersectObjects(interactiveWorldProps, true);
+        if (!hits.length) return;
+        let obj = hits[0].object;
+        while (obj && !obj.userData.interactInfo) obj = obj.parent;
+        if (obj && obj.userData.interactInfo && typeof window.onWorldPropTapped === "function") {
+            window.onWorldPropTapped(obj.userData.interactInfo, hits[0].point);
+        }
+    }
+
+    function onThreeResize() {
+        const container = document.getElementById("three-container");
+        if (!container || !renderer || !camera) return;
+        const w = container.clientWidth || window.innerWidth || 800;
+        const h = container.clientHeight || window.innerHeight || 600;
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+    }
+
+    function resetCameraOrbit() {
+        cameraOrbit.yaw = 0;
+        cameraOrbit.pitch = 0.42;
+        cameraOrbit.zoom = 1.0;
+        if (typeof window.showToast === "function") window.showToast("Camera angle centered behind your explorer.");
+    }
+
+    function triggerCornerDicePopup(rolledValue) {
+        const popup = document.getElementById("corner-dice-popup");
+        const cube = document.getElementById("css-3d-dice-cube");
+        const label = document.getElementById("popup-dice-label");
+        if (!popup || !cube) return;
+
+        if (dicePopupHideTimer) clearTimeout(dicePopupHideTimer);
+        popup.classList.remove("hidden");
+        if (label) label.textContent = "Rolling...";
+
+        const faceTransforms = {
+            1: "rotateX(720deg) rotateY(720deg)",
+            6: "rotateX(720deg) rotateY(900deg)",
+            2: "rotateX(720deg) rotateY(630deg)",
+            5: "rotateX(720deg) rotateY(810deg)",
+            3: "rotateX(630deg) rotateY(720deg)",
+            4: "rotateX(810deg) rotateY(720deg)"
+        };
+
+        cube.style.transition = "none";
+        cube.style.transform = "rotateX(0deg) rotateY(0deg)";
+        void cube.offsetWidth;
+        cube.style.transition = "transform 0.8s cubic-bezier(0.22, 1, 0.36, 1)";
+        cube.style.transform = faceTransforms[rolledValue] || faceTransforms[1];
+
+        setTimeout(function () {
+            if (label) label.textContent = "Rolled " + rolledValue + "!";
+        }, 760);
+        dicePopupHideTimer = setTimeout(function () { popup.classList.add("hidden"); }, 2600);
+    }
+
+    function toggleCameraMode() {
+        const gs = window.gameState;
+        if (!gs) return;
+        gs.cameraMode = gs.cameraMode === "trail" ? "overview" : "trail";
+        const isOverview = gs.cameraMode === "overview";
+        const lbl = document.getElementById("camera-mode-label");
+        if (lbl) lbl.textContent = isOverview ? "3D Trail" : "Trail Map";
+        const overlay = document.getElementById("valley-map-overlay");
+        if (overlay) {
+            overlay.classList.toggle("hidden", !isOverview);
+            if (isOverview) renderValleyMapOverlay();
+        }
+    }
+
+    function renderValleyMapOverlay() {
+        const grid = document.getElementById("valley-map-grid");
+        const gs = window.gameState;
+        if (!grid || !gs) return;
+        const theme = (typeof window.getCurrentRealmTheme === "function") ? window.getCurrentRealmTheme() : { name: "Whispering Cedar Valley" };
+        const titleEl = document.getElementById("map-realm-title");
+        const remEl = document.getElementById("map-remaining-label");
+        if (titleEl) titleEl.textContent = theme.name;
+        const active = gs.players[gs.currentTurnIndex];
+        const pos = active ? (active.position || 0) : 0;
+        if (remEl) remEl.textContent = Math.max(0, (window.BOARD_TILES || 28) - 1 - pos) + " tiles left to Summit";
+
+        const colorMap = {
+            start: "bg-emerald-600 border-emerald-300 text-white",
+            summit: "bg-amber-500 border-amber-200 text-slate-950",
+            fork: "bg-teal-600 border-teal-300 text-white",
+            hazard: "bg-rose-600 border-rose-300 text-white",
+            gem: "bg-sky-600 border-sky-300 text-white",
+            landmark: "bg-purple-700 border-purple-300 text-white",
+            challenge: "bg-slate-800 border-slate-600 text-slate-100"
+        };
+
+        grid.innerHTML = gs.boardTiles.map(function (tile, idx) {
+            const isHere = gs.players.some(function (p) { return !p.sideTrail && (p.position || 0) === idx; });
+            const icon = tile.icon || (tile.type === "challenge" ? "•" : "🧭");
+            return '<button type="button" onclick="inspectMapStone(' + idx + ')" class="relative p-1.5 sm:p-2 rounded-xl border-2 ' +
+                (colorMap[tile.type] || colorMap.challenge) + (isHere ? " ring-4 ring-amber-300 scale-105 z-10" : "") +
+                ' flex flex-col items-center justify-center text-center transition cursor-pointer">' +
+                '<span class="font-display font-extrabold text-xs leading-none">#' + (idx + 1) + '</span>' +
+                '<span class="text-sm leading-tight mt-0.5">' + (isHere ? "📍" : icon) + '</span>' +
+            '</button>';
+        }).join("");
+    }
+
+    function inspectMapStone(idx) {
+        const gs = window.gameState;
+        const tile = gs && gs.boardTiles ? gs.boardTiles[idx] : null;
+        const el = document.getElementById("map-stone-inspector");
+        if (!tile || !el) return;
+        const lm = (tile.type === "landmark" && typeof window.getTrailLandmarkById === "function")
+            ? window.getTrailLandmarkById(tile.landmarkId)
+            : null;
+        el.textContent = "Tile #" + (idx + 1) + " · " + tile.label + ": " +
+            ((lm && lm.inspectDesc) ? lm.inspectDesc :
+            (tile.type === "gem" ? "Quartz Vein (+12 Gems)" :
+            tile.type === "fork" ? "Trail Fork (Shortcut, Valley, or Scenic Side Trail)" :
+            tile.type === "hazard" ? "Loose Gravel (-2 tiles once unless Safety Helmet)" :
+            tile.type === "summit" ? "Summit Peak (3+ realm solves required)" :
+            "Ontario Curriculum & Nature Challenge"));
+    }
+
+    function setWorld3DPaused(paused) {
+        worldPaused = Boolean(paused);
+        if (!worldPaused && worldClock) worldClock.getDelta();
+    }
+
+    function updateVisibleTileLabels() {}
+
+    // Export all required globals for index.html, game.js, and gemrun.js
+    window.initThreeScene = initThreeScene;
+    window.rebuildWildernessWorld = rebuildWildernessWorld;
+    window.rebuildExplorerPawns = rebuildExplorerPawns;
+    window.celebrateAtPlayer = celebrateAtPlayer;
+    window.spawnBurst = spawnBurst;
+    window.floatTextAtWorld = floatTextAtWorld;
+    window.markTileConquered = markTileConquered;
+    window.markSideTrailConquered = markSideTrailConquered;
+    window.hideCurrentRealmRelic = hideCurrentRealmRelic;
+    window.triggerCelebrationJump = triggerCelebrationJump;
+    window.triggerHazardDustPuff = triggerHazardDustPuff;
+    window.resetCameraOrbit = resetCameraOrbit;
+    window.triggerCornerDicePopup = triggerCornerDicePopup;
+    window.toggleCameraMode = toggleCameraMode;
+    window.renderValleyMapOverlay = renderValleyMapOverlay;
+    window.inspectMapStone = inspectMapStone;
+    window.setWorld3DPaused = setWorld3DPaused;
+    window.updateVisibleTileLabels = updateVisibleTileLabels;
+})();
