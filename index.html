@@ -1134,6 +1134,13 @@
                     <button type="button" id="reset-q-history-btn" onclick="resetQuestionHistoryFromParent()" class="gchip">🔄 Reset History</button>
                 </div>
                 <div class="gp-section flex items-center justify-between gap-2">
+                    <div>
+                        <div class="gp-label">Trail Journal</div>
+                        <div class="text-xs text-slate-300">Read what your child typed in quests</div>
+                    </div>
+                    <button type="button" id="open-journal-btn" onclick="openTrailJournal()" class="gchip">📓 Open</button>
+                </div>
+                <div class="gp-section flex items-center justify-between gap-2">
                     <span class="text-xs font-bold text-slate-200">Realm 2+ Explorer Pass Gate</span>
                     <button type="button" id="commercial-gate-toggle-btn" onclick="toggleCommercialGateSetting()" class="gchip">OFF (Unlocked)</button>
                 </div>
@@ -1168,6 +1175,7 @@
     <script src="curriculum-generators.js"></script>
     <script src="gemrun.js"></script>
     <script src="world3d.js"></script>
+    <script src="quests.js"></script>
     <script src="game.js"></script>
 </body>
 </html>

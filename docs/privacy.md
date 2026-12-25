@@ -1,0 +1,23 @@
+# Privacy
+
+This page describes what the code does today. It is not legal advice, and it is not yet a public privacy policy.
+
+## Kept in the player's browser
+Progress, grade, question history, stickers, settings, the parent PIN and typed quest answers (the last 60). Clearing the browser's data deletes them. Children sharing one browser also share this data.
+
+## Voice recordings
+Recording is optional, and the browser asks for permission first. A recording stays in memory, is never sent or saved, and is deleted when the quest ends.
+
+## Outside services
+The game has no analytics, ads or accounts. However, loading it contacts other companies, and they can see the visitor's internet address:
+
+| Service | Used for |
+|---|---|
+| The website host (Netlify) | Delivering the game |
+| Google Fonts | Lettering |
+| cdnjs, unpkg and the Tailwind website | Code libraries |
+| PeerJS | Connecting two devices. Used only in two-device play, which also shares explorer names and game progress between them |
+
+"Read to me" uses the browser's own voice. Some browsers may use an online voice service for this.
+
+**To fix before launch:** the in-game Privacy Guarantee should mention these services, or the libraries and fonts should be stored with the game so that most are no longer contacted.

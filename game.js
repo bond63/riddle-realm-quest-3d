@@ -20,6 +20,7 @@
     const PASS_STORAGE_KEY = "riddle_realm_explorer_pass_v1";
     const PARENT_PIN_KEY = "riddle_realm_parent_pin";
     const QUICK_GRADE_KEY = "riddle_realm_quick_grade_v1";
+    const QUESTIONS_PER_QUEST = 4;
     const QUESTION_SOURCE_KEY = "riddle_realm_question_source_v1";
     const DEVICE_LINK_PREF_KEY = "riddle_realm_last_device_link_v1";
     const COLLECTION_STORAGE_KEY = "riddle_realm_collection_v1";
@@ -2438,6 +2439,7 @@
         }
         const ch = gameState.activeChallenge;
         if (ch && ch.player) {
+            ch.player.questProgress = (ch.player.questProgress || 0) + 1;
             if (ch.wasCorrect) {
                 const floatLabel = ch.unlockedCard
                     ? ("+" + (ch.earned || 0) + " 💎 · " + ch.unlockedCard.icon + " Sticker!")
@@ -2463,6 +2465,22 @@
                 const justEarned = Boolean(ch.earnedRunTicket);
                 gameState.activeChallenge = null;
                 window.openGemRunOfferModal(runPlayer, function () { advanceTurn(); }, { justEarned: justEarned });
+                return;
+            }
+            // Every 4th question brings a hands-on Trail Quest, right or wrong answer alike
+            if (ch.player.questProgress >= QUESTIONS_PER_QUEST && isMyTurn() && typeof window.openTrailQuest === "function") {
+                const questPlayer = ch.player;
+                questPlayer.questProgress = 0;
+                gameState.activeChallenge = null;
+                window.openTrailQuest(questPlayer, {
+                    grade: getEffectiveGradeSafe(questPlayer),
+                    source: gameState.curriculumTrack,
+                    sfx: safeCallSfx
+                }, function (gems) {
+                    addGemsToActivePool(questPlayer, gems);
+                    showToast("🎒 Trail Quest complete! +" + gems + " 💎");
+                    advanceTurn();
+                });
                 return;
             }
             if (canOfferTrailDash(ch) && skipDash !== true) {
