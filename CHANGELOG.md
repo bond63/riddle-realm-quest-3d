@@ -1,8 +1,8 @@
 # Changelog
 
-Newest first. "Unreleased" means the work is not on the live site yet.
+Newest first. Put work that is not on the live site yet under a heading called "Unreleased".
 
-## Unreleased
+## 2026-12-26
 
 ### Added
 - **Trail Quests** after every 4th question. The player chooses a hands-on quest (Bridge Builder or Mystery Bag) or a prompt to type, say or do on paper.
