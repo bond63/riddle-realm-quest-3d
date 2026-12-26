@@ -2,6 +2,21 @@
 
 Newest first. Put work that is not on the live site yet under a heading called "Unreleased".
 
+## Unreleased
+
+### Added
+- **Adaptive difficulty.** Questions get harder or easier in each subject, depending on how the child is doing. Parents can see the levels and turn it off.
+- **Second chances.** Missed questions return after 1 day, then 3, then 7.
+- 259 new questions for Grades 3, 5, 6 and 8.
+- A review page for checking every written question (`tools/make-review-page.js`).
+
+### Changed
+- The "Tier" label is gone, because it did nothing. The badge now shows only the grade.
+- "Reset History" also clears learning levels and missed questions.
+
+### Fixed
+- Five older questions had the wrong curriculum code. Social studies, geography and history labels now name the current documents.
+
 ## 2026-12-26
 
 ### Added

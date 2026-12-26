@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Question review</title>
+<style>
+*{box-sizing:border-box}body{font:16px/1.5 system-ui,sans-serif;margin:0;color:#1b2430;background:#f4f5f7}
+header{background:#14213d;color:#fff;padding:16px}main,.in{max-width:820px;margin:0 auto}h1{font-size:22px;margin:0 0 4px}header p{margin:0 0 12px;color:#d5dbe8}
+.bar{display:flex;flex-wrap:wrap;gap:8px}select,input,button{font:inherit;min-height:44px;padding:8px 12px;border:1px solid #aab3c2;border-radius:8px;background:#fff;color:#1b2430}
+input[type=search]{flex:1 1 180px;min-width:0}main{padding:16px}.q{background:#fff;border:1px solid #d9dee7;border-radius:10px;padding:14px;margin:0 0 12px;overflow-wrap:anywhere}
+.q.ok{border-left:6px solid #2e7d4f}.q.bad{border-left:6px solid #c0392b}.m{color:#566173;font-size:14px}.q h2{font-size:17px;margin:6px 0}.a{color:#12693f;font-weight:700}
+ul{margin:4px 0 8px;padding-left:22px}.act{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.act input{flex:1 1 200px;min-width:0}button[aria-pressed=true]{background:#14213d;color:#fff}
+textarea{width:100%;height:140px;font:14px monospace;margin-top:8px}#count{margin:0 0 12px;font-weight:600}
+</style></head><body>
+<header><div class="in"><h1>Question review</h1><p>Mark each question OK or Problem. Your notes save in this browser as you go.</p>
+<div class="bar"><select id="grade" aria-label="Grade"></select><select id="subject" aria-label="Subject"></select>
+<select id="show" aria-label="Which questions"><option value="todo">Not checked yet</option><option value="all">All</option><option value="new">Newly added only</option><option value="bad">Marked Problem</option></select>
+<input type="search" id="find" placeholder="Search words or number" aria-label="Search"><button id="copy">Copy my problem list</button></div></div></header>
+<main><p id="count" aria-live="polite"></p><textarea id="out" hidden aria-label="Problem list" readonly></textarea><div id="list"></div><button id="more">Show more</button></main>
+<script>
+const Q=/*QUESTIONS*/[];
+const KEY="riddle_realm_review_v1",$=id=>document.getElementById(id);let notes={},shown=25,memoryOnly=false;
+try{notes=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(notes))}catch(e){memoryOnly=true}};
+const opt=(s,v,t)=>s.append(new Option(t,v));
+opt($("grade"),"","All grades");for(let g=1;g<13;g++)opt($("grade"),g,"Grade "+g);opt($("grade"),0,"Any grade (riddles, maps)");
+opt($("subject"),"","All subjects");[...new Set(Q.map(q=>q[2]))].forEach(s=>opt($("subject"),s,s));
+const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text)e.textContent=text;return e};
+function matches(){const g=$("grade").value,s=$("subject").value,w=$("show").value,f=$("find").value.trim().toLowerCase();
+return Q.filter(q=>{const n=notes[q[0]]||{};return(g===""||q[1]==g)&&(!s||q[2]===s)&&(w==="all"||(w==="todo"&&!n.mark)||(w==="new"&&q[10])||(w==="bad"&&n.mark==="bad"))&&(!f||q.join(" ").toLowerCase().includes(f))})}
+function status(n){const v=Object.values(notes),c=v.filter(x=>x.mark).length,b=v.filter(x=>x.mark==="bad").length;$("count").textContent=n+" shown here. Checked "+c+" of "+Q.length+", with "+b+" problem"+(b===1?"":"s")+"."+(memoryOnly?" This browser is not saving notes, so copy your list before closing.":"")}
+function card(q){const n=()=>notes[q[0]]=notes[q[0]]||{},c=el("article","q "+((notes[q[0]]||{}).mark||""));
+c.append(el("div","m",q[0]+" · "+(q[3]||q[2])));if(q[4])c.append(el("div","",q[4]));c.append(el("h2","",q[5]),el("div","a","✓ "+q[6]));
+if(q[7].length){const u=el("ul");q[7].forEach(x=>u.append(el("li","",x)));c.append(u)}
+if(q[8])c.append(el("div","m","Clue: "+q[8]));if(q[9])c.append(el("div","m","Why: "+q[9]));
+const a=el("div","act"),ok=el("button","","OK"),bad=el("button","","Problem"),t=el("input");t.placeholder="What is wrong?";t.setAttribute("aria-label","Note for "+q[0]);t.value=(notes[q[0]]||{}).note||"";
+const paint=()=>{const m=(notes[q[0]]||{}).mark;c.className="q "+(m||"");ok.setAttribute("aria-pressed",m==="ok");bad.setAttribute("aria-pressed",m==="bad")};
+const set=m=>{const x=n();x.mark=x.mark===m?"":m;save();paint();status(matches().length)};
+ok.onclick=()=>set("ok");bad.onclick=()=>{set("bad");t.focus()};t.oninput=()=>{const x=n();x.note=t.value;if(t.value&&x.mark!=="bad"){x.mark="bad";paint()}save();status(matches().length)};
+paint();a.append(ok,bad,t);c.append(a);return c}
+function draw(){const m=matches();$("list").replaceChildren(...m.slice(0,shown).map(card));$("more").hidden=m.length<=shown;status(m.length)}
+["grade","subject","show"].forEach(i=>$(i).onchange=()=>{shown=25;draw()});$("find").oninput=()=>{shown=25;draw()};$("more").onclick=()=>{shown+=25;draw()};
+$("copy").onclick=async()=>{const b=Q.filter(q=>(notes[q[0]]||{}).mark==="bad").map(q=>q[0]+": "+(notes[q[0]].note||"problem"));const o=$("out");o.hidden=false;o.value=b.join("\n")||"No problems marked yet.";o.select();try{await navigator.clipboard.writeText(o.value);$("copy").textContent="Copied"}catch(e){$("copy").textContent="Copy the list below"}setTimeout(()=>$("copy").textContent="Copy my problem list",2500)};
+draw();
+</script></body></html>

@@ -3,7 +3,7 @@
 This page describes what the code does today. It is not legal advice, and it is not yet a public privacy policy.
 
 ## Kept in the player's browser
-Progress, grade, question history, stickers, settings, the parent PIN and typed quest answers (the last 60). Clearing the browser's data deletes them. Children sharing one browser also share this data.
+Progress, grade, question history, stickers, settings, the parent PIN and typed quest answers (the last 60). It also keeps each explorer's name with their level in each subject and the questions they missed. Clearing the browser's data deletes them. Children sharing one browser also share this data.
 
 ## Voice recordings
 Recording is optional, and the browser asks for permission first. A recording stays in memory, is never sent or saved, and is deleted when the quest ends.

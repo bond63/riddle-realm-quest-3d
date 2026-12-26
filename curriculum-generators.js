@@ -990,8 +990,6 @@
         syncSeenQuestionsWithHistory(gs.seenQuestionKeys);
 
         const tierBoost = optionsCfg.tierBoost ? 1 : 0;
-        const targetGrade = Math.max(1, Math.min(12, getEffectiveGrade(player) + tierBoost));
-
         let kindReq = preferredKind || null;
         if (gs.curriculumTrack === "public" && kindReq === "faith") {
             kindReq = null;
@@ -999,10 +997,27 @@
         // "Faith & Family Life only": every stone asks a faith question
         if (gs.curriculumTrack === "catholic") kindReq = "faith";
 
+        // Adaptive difficulty: shift the grade by how this child is doing in this subject
+        const learning = window.RiddleLearning;
+        const adaptiveShift = learning ? learning.shiftFor(player, kindReq) : 0;
+        const targetGrade = Math.max(1, Math.min(12, getEffectiveGrade(player) + adaptiveShift + tierBoost));
+
         // 1. Parent Topic Lock always takes strict priority across restarts
         if (isTopicLocked(player)) {
             const lockedDeal = dealFromTopicLockedBag(player, targetGrade);
             if (lockedDeal) return lockedDeal;
+        }
+
+        // 1b. A missed question that is due for its second chance
+        const due = learning && ["scramble", "riddle"].indexOf(kindReq) === -1
+            ? learning.takeDueQuestion(player, kindReq, isTrackAllowed) : null;
+        if (due) {
+            recordSeenQuestionKey("pilot:" + due.id);
+            return Object.assign({}, due, {
+                isPilot: true,
+                isReview: true,
+                options: fisherYatesShuffle(due.options, sessionRandom)
+            });
         }
 
         // 2. Scramble & Riddle stones use tracked unseen bags and rotate into 518-bank when seen
@@ -1108,7 +1123,16 @@
         });
     }
 
+    // Riddles, word scrambles, nature and map questions, for the review page
+    function getOtherWrittenQuestions() {
+        buildExpandedLevelPools();
+        return RIDDLE_CATALOG.concat(ECO_CATALOG, ATLAS_CATALOG).concat(SCRAMBLE_CATALOG.map(function (e) {
+            return { id: "scramble-" + e.word, kind: "scramble", q: "Unscramble the word", answer: e.word, options: [e.word], fact: e.fact, clue: "" };
+        }));
+    }
+
     // Export everything globally for game.js
+    window.getOtherWrittenQuestions = getOtherWrittenQuestions;
     window.PROCEDURAL_POOLS = PROCEDURAL_POOLS;
     window.buildExpandedLevelPools = buildExpandedLevelPools;
     window.fisherYatesShuffle = fisherYatesShuffle;

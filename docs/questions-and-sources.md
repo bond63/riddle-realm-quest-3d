@@ -1,7 +1,7 @@
 # Questions and sources
 
 ## How many
-The question files hold 715 written questions. Run `node tools/check-questions.js` for the current count by grade and subject. The game also has riddles, word scrambles, nature and map questions, and math that makes new numbers each time.
+The question files hold 974 written questions. Run `node tools/check-questions.js` for the current count by grade and subject. The game also has riddles, word scrambles, nature and map questions, and math that makes new numbers each time.
 
 ## Where they come from
 The questions are original. Each has a code for the learning goal it practises.
@@ -14,13 +14,23 @@ The questions are original. Each has a code for the learning goal it practises.
 ## What has been checked
 **Grades 4 and 7, December 2026:** the codes were compared with the official lists. 268 of 522 learning goals have at least one question. Family Life was not included. Some goals ask children to speak, write, build or investigate, so multiple choice cannot cover everything. Trail Quests give practice in those skills, but they are not matched to codes and are not in this count.
 
+**Grades 3, 5, 6 and 8, December 2026:** every code was compared with the official lists, including the current Grade 8 History. 360 of 758 learning goals have at least one question.
+
 **Not checked yet**
-- The codes for all other grades, and for Family Life.
-- Grade 8 History, which Ontario [revised in February 2026](https://www.dcp.edu.gov.on.ca/en/curriculum/elementary-sshg/revision-history).
-- **No teacher has reviewed the 197 added Grade 4 and 7 questions.** AI wrote them, and they were checked by computer for structure. Many of the math answers were also recalculated.
+- The codes for Grades 1, 2 and 9 to 12, and for Family Life.
+- **No teacher has reviewed the 456 added questions for Grades 3 to 8.** AI wrote them, and they were checked by computer for structure. Many of the math answers were also recalculated.
+
+## Reviewing the questions
+This makes one page with every written question, its answer, clue and explanation. Open it in a browser, mark each question OK or Problem, then copy the problem list:
+
+```bash
+node tools/make-review-page.js review.html
+```
+
+Do not publish that page with the game, because it shows all the answers.
 
 ## Adding a question
-Add a row to the `G4` or `G7` list in `curriculum-bank-4-7.js`:
+Add a row to the list for its grade in `curriculum-bank-4-7.js` or `curriculum-bank-3-5-6-8.js`:
 
 ```js
 ["math", "math", "M", "B1.8", "", "The story or facts.", "The question?",

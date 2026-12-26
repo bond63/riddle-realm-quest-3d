@@ -9,6 +9,8 @@ There is no server and nothing to install. The browser loads `index.html`, and t
 | `audio.js` | Music and sound effects |
 | `curriculum-bank.js` | The original 518 questions |
 | `curriculum-bank-4-7.js` | 197 extra questions for Grades 4 and 7 |
+| `curriculum-bank-3-5-6-8.js` | 259 extra questions for Grades 3, 5, 6 and 8 |
+| `learning.js` | Adjusts difficulty for each child and brings back missed questions |
 | `math-templates.js` | Math questions that invent new numbers |
 | `curriculum-generators.js` | Chooses the next question and avoids repeats |
 | `gemrun.js` | Gem Run and Trail Dash |
@@ -16,6 +18,7 @@ There is no server and nothing to install. The browser loads `index.html`, and t
 | `quests.js` | Trail Quests and the Trail Journal |
 | `game.js` | The main rules: turns, gems, saving, menus and two-device play |
 | `tools/check-questions.js` | Checks the questions for mistakes. The game does not load it |
+| `tools/make-review-page.js` | Makes a page for reading and marking every question. Uses `review-page-template.html` |
 
 **Not used by the game:** `cozy_acoustic_audio_engine.js`, `gem_run_side_game_engine.js`, `ontario_curriculum_router_generators.js`, `ontario_grades_1_12_curriculum_bank.js`, `organic_3d_wilderness_engine.js` and `riddle_realm_quest_3d_engine.js` are old copies of the files above. `the_riddle_realm_quest_3d.html` is an older page. They can be removed once the owner agrees.
 
@@ -32,6 +35,16 @@ If a Gem Run ticket and a Trail Quest fall on the same question, the quest waits
 - Every quest earns 15 gems. Quests do **not** count toward the 3 correct answers for a summit, because the game cannot mark open answers.
 - Written and spoken answers use a checklist and an example, so children check their own work.
 - The game suggests typing when it finds a mouse or trackpad, and speaking otherwise or for Grades 1–2. The player can always switch, and the game remembers their choice.
+
+## Adaptive difficulty
+- Each child has a level for each subject. A right answer adds 1 point and a wrong one takes away 3. At +5 the questions move up a grade, and at -5 they move down.
+- The most it can move is two grades either way. A right answer that used the Spyglass does not add points.
+- In a computer simulation, an average child stayed near 75% correct. This has not been measured with real children.
+- The game never tells a child that a question comes from a lower grade. Parents can see it in the parent panel.
+- Children are matched by name in the same browser. Changing the grade resets the levels.
+
+## Second chances
+A missed written question returns after 1 day, then 3, then 7. Another miss starts it over. At most one question in three is a second chance.
 
 ## Design rules
 - Nothing evil or magical. No hearts, no lost streak penalties, no ads and no sign-in.

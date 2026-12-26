@@ -2082,10 +2082,12 @@
         if (catIconEl) catIconEl.textContent = kindIcons[qObj.kind] || "🧭";
         if (dsBtn) dsBtn.classList.toggle("hidden", Boolean(specialContext));
 
+        // Never show a child that a question comes from a lower grade
+        const isEasier = Boolean(qObj.grade && qObj.grade < getPlayerGradeSafe(player));
         if (badgeEl) {
             badgeEl.textContent = (specialContext && specialContext.badgeOverride)
                 ? specialContext.badgeOverride
-                : ((qObj.topic || qObj.kind || "Trail Puzzle") + " · Grade " + (qObj.grade || getEffectiveGradeSafe(player)));
+                : ((qObj.isReview ? "🔁 Second Chance · " : "") + (qObj.topic || qObj.kind || "Trail Puzzle") + (isEasier ? "" : " · Grade " + (qObj.grade || getEffectiveGradeSafe(player))));
         }
         if (rewEl) rewEl.textContent = isDouble ? ("🔥 +" + totalGems + " Gems") : ("💎 +" + totalGems + " Gems");
         if (pWrap && pText) {
@@ -2093,7 +2095,7 @@
             pText.textContent = qObj.passage || "";
         }
         if (qTextEl) qTextEl.textContent = qObj.q;
-        if (currEl) currEl.textContent = qObj.curriculum ? ("📘 " + qObj.curriculum) : "";
+        if (currEl) currEl.textContent = qObj.curriculum ? ("📘 " + (isEasier ? qObj.curriculum.replace(/ · Grade \d+/g, "") : qObj.curriculum)) : "";
         const compassTip = (player.upgrades && player.upgrades.compassTier >= 2) ? " 🧭 Compass II: Match key words in the question to the choices." : "";
         if (clueEl) clueEl.textContent = (qObj.clue || "Read the question carefully and check every choice.") + compassTip;
         if (spyCntEl) spyCntEl.textContent = String(player.spyglasses || 0);
@@ -2168,6 +2170,7 @@
         const qObj = gameState.activeChallenge.qObj;
         if ((player.spyglasses || 0) <= 0) return;
         player.spyglasses--;
+        gameState.activeChallenge.usedSpyglass = true;
         const cntEl = document.getElementById("spyglass-count");
         const spyBtn = document.getElementById("use-spyglass-btn");
         if (cntEl) cntEl.textContent = String(player.spyglasses);
@@ -2209,6 +2212,8 @@
         stopReadAloud();
         ch.wasCorrect = isCorrect;
         recordAnswerStats(player, qObj, isCorrect);
+        const levelMove = window.RiddleLearning
+            ? window.RiddleLearning.noteAnswer(player, qObj, isCorrect, Boolean(ch.usedSpyglass)) : null;
 
         if (isCorrect) {
             safeCallSfx("correct");
@@ -2325,6 +2330,8 @@
                 fb.className = "q-feedback is-correct";
                 fb.innerHTML = '<div class="font-display text-xl">🎉 Correct! +' + earned + ' 💎</div>' +
                     (specialNote ? ('<div class="text-sm">' + specialNote + '</div>') : "") +
+                    (levelMove === "up" ? '<div class="text-sm font-extrabold text-amber-200">🌟 Great work! You are ready for trickier questions.</div>' : "") +
+                    (qObj.isReview ? '<div class="text-sm font-extrabold text-amber-200">🔁 You got it this time!</div>' : "") +
                     stickerLine +
                     ticketLine +
                     (qObj.fact ? ('<div class="text-sm mt-1.5 font-semibold text-emerald-50/90">🔎 ' + qObj.fact + '</div>') : "");
@@ -3276,6 +3283,18 @@
         showToast("Parent PIN reset.");
     }
 
+    function learningPanelHtml(p, idx) {
+        if (!window.RiddleLearning) return "";
+        const info = window.RiddleLearning.summary(p);
+        const levels = info.levels.map(function (l) {
+            return l.name + ": Grade " + l.grade + (l.shift > 0 ? " ⬆️" : (l.shift < 0 ? " ⬇️" : ""));
+        }).join(" · ");
+        return '<label class="flex items-center gap-2 text-xs font-bold text-amber-200"><input type="checkbox" ' + (p.adaptiveOff ? "" : "checked") +
+                ' onchange="setParentField(' + idx + ', \'adaptiveOff\', !this.checked)"> 🌱 Match questions to how they are doing</label>' +
+            '<div class="text-xs text-slate-300">' + (p.adaptiveOff ? "Off: questions stay near the grade above." : (levels || "Levels appear after a few answers.")) +
+                (info.waiting ? '<br>🔁 ' + info.waiting + ' missed question' + (info.waiting === 1 ? "" : "s") + ' coming back later' : "") + '</div>';
+    }
+
     function renderParentPanel() {
         const cgBtn = document.getElementById("commercial-gate-toggle-btn");
         if (cgBtn) {
@@ -3318,6 +3337,7 @@
                         }).join("") + '</select>' +
                     '</label>' +
                 '</div>' +
+                learningPanelHtml(p, idx) +
                 (topics.length > 0
                     ? '<label class="flex items-center gap-2 text-xs font-bold text-amber-200 pt-1"><input type="checkbox" ' + (p.topicLock ? "checked" : "") + ' onchange="setParentField(' + idx + ', \'topicLock\', this.checked)"> 🔒 Lock to selected term topics</label>' +
                       (p.topicLock
@@ -3380,6 +3400,7 @@
         }
         if (typeof window.resetPersistentQuestionHistory === "function") {
             window.resetPersistentQuestionHistory();
+            if (window.RiddleLearning) window.RiddleLearning.clearAll();
         } else if (gameState.seenQuestionKeys) {
             gameState.seenQuestionKeys.clear();
         }
@@ -3506,7 +3527,7 @@
             const guideAv = document.getElementById("guide-avatar");
 
             const canRoll = isMyTurn() && !gameState.isRolling;
-            if (tierBadge) tierBadge.textContent = "🎯 Tier " + (activePlayer.challengeTier || 1) + " · Grade " + getEffectiveGradeSafe(activePlayer);
+            if (tierBadge) tierBadge.textContent = "🎯 Grade " + getEffectiveGradeSafe(activePlayer);
             const activeSide = getActiveSideTrailForPlayer(activePlayer);
             if (milePill) {
                 milePill.textContent = activeSide
