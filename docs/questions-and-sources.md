@@ -16,11 +16,11 @@ The questions are original. Each has a code for the learning goal it practises.
 
 **Grades 3, 5, 6 and 8, December 2026:** every code was compared with the official lists, including the current Grade 8 History. 360 of 758 learning goals have at least one question.
 
-**Grades 1 and 2, December 2026:** every code was compared with the official lists.
+**Grades 1 and 2, December 2026:** every code was compared with the official lists, except Family Life. The questions touch 189 of the 334 goals.
 
 **Not checked yet**
 - The codes for Grades 9 to 12, and for Family Life.
-- **No teacher has reviewed the 456 added questions for Grades 3 to 8.** AI wrote them, and they were checked by computer for structure. Many of the math answers were also recalculated.
+- **No teacher has reviewed the 649 added questions for Grades 1 to 8.** AI wrote them, and they were checked by computer for structure. Many of the math answers were also recalculated.
 
 ## Which grades see the extras
 Word scrambles are sorted by grade, from four-letter words in Grade 1 to long science words from Grade 6. Riddles start at Grade 3. Nature and map questions are for Grades 4 to 8.
@@ -43,7 +43,7 @@ node tools/make-review-page.js review.html
 This does not include Trail Quests or the changing-number math questions.
 
 ## Adding a question
-Add a row to the list for its grade in `curriculum-bank-4-7.js` or `curriculum-bank-3-5-6-8.js`:
+Add a row to the list for its grade in `curriculum-bank-1-2.js`, `curriculum-bank-4-7.js` or `curriculum-bank-3-5-6-8.js`:
 
 ```js
 ["math", "math", "M", "B1.8", "", "The story or facts.", "The question?",

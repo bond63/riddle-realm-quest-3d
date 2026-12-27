@@ -5,7 +5,7 @@ const fs = require("fs"), path = require("path"), vm = require("vm");
 const page = { localStorage: { getItem: function () { return null; }, setItem: function () {} } };
 page.window = page;
 vm.createContext(page);
-["curriculum-bank.js", "curriculum-bank-4-7.js", "curriculum-bank-3-5-6-8.js", "math-templates.js", "curriculum-generators.js"].forEach(function (f) {
+["curriculum-bank.js", "curriculum-bank-4-7.js", "curriculum-bank-3-5-6-8.js", "curriculum-bank-1-2.js", "math-templates.js", "curriculum-generators.js"].forEach(function (f) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, "..", f), "utf8"), page);
 });
 const names = { lang: "Language", math: "Math", sci: "Science", ss: "Social Studies", hist: "History", geo: "Geography", re: "Religious Education", fle: "Family Life", civ: "Civics" };

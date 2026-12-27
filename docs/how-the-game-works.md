@@ -10,6 +10,7 @@ There is no server and nothing to install. The browser loads `index.html`, and t
 | `curriculum-bank.js` | The original 518 questions |
 | `curriculum-bank-4-7.js` | 197 extra questions for Grades 4 and 7 |
 | `curriculum-bank-3-5-6-8.js` | 259 extra questions for Grades 3, 5, 6 and 8 |
+| `curriculum-bank-1-2.js` | 193 extra questions for Grades 1 and 2 |
 | `learning.js` | Adjusts difficulty for each child and brings back missed questions |
 | `math-templates.js` | Math questions that invent new numbers |
 | `curriculum-generators.js` | Chooses the next question and avoids repeats |

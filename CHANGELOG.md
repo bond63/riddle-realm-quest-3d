@@ -4,6 +4,9 @@ Newest first. Put work that is not on the live site yet under a heading called "
 
 ## Unreleased
 
+### Added
+- 193 new questions for Grades 1 and 2 (`curriculum-bank-1-2.js`), so younger players see repeats much later.
+
 ### Changed
 - The teacher page now says why a review could not be sent.
 
