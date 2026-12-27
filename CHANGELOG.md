@@ -2,7 +2,7 @@
 
 Newest first. Put work that is not on the live site yet under a heading called "Unreleased".
 
-## Unreleased
+## 2026-12-27 (fairer picture detail)
 
 ### Added
 - **Picture Detail** in the pause menu: Auto, High, Balanced or Light. It shows the level and speed this device is getting.
