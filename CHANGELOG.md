@@ -2,6 +2,11 @@
 
 Newest first. Put work that is not on the live site yet under a heading called "Unreleased".
 
+## Unreleased
+
+### Changed
+- The teacher page now says why a review could not be sent.
+
 ## 2026-12-27 (second update)
 
 ### Added

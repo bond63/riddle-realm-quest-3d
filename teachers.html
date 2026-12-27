@@ -206,13 +206,14 @@ $("go").onclick=async()=>{
   if(!list.length&&(!overall||overall===store.sentOverall)){say("There is nothing new to send yet.","err");return}
   $("go").disabled=true;say("Sending…");
   try{for(const p of packets(list)){
-      if(!/^https?:$/.test(location.protocol))throw new Error("not on the website");
+      if(!/^https?:$/.test(location.protocol))throw new Error("this is a preview copy, not the live website");
       const stop=new AbortController(),t=setTimeout(()=>stop.abort(),20000);
       const r=await fetch("/",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({"form-name":"teacher-review",website:"",...p.data}).toString(),signal:stop.signal}).finally(()=>clearTimeout(t));
-      if(!r.ok)throw new Error("status "+r.status);
+      if(!r.ok)throw new Error("the website answered with code "+r.status);
       p.items.forEach((q,i)=>{edit(q).sent=p.prints[i]});if(p.data.overall)store.sentOverall=p.data.overall;save()}
     say("Sent. Thank you! You can close this and keep checking.","ok")
-  }catch(e){say("Your review could not be sent. Your notes are safe. Try again, or copy the text below and email it to the person who sent you this page.","err");backup()}
+  }catch(e){const why=/^(this is|the website)/.test(e.message)?e.message:e.name==="AbortError"?"it took too long":"the connection was blocked or lost";
+    say("Your review could not be sent. Your notes are safe. Try again, or copy the text below and email it to the person who sent you this page. Reason: "+why+".","err");backup()}
   $("go").disabled=false;ready();draw()};
 let sure=false;const resetWipe=()=>{sure=false;$("wipe").textContent="Clear my notes here"};
 $("wipe").onclick=()=>{if(!sure){sure=true;$("wipe").textContent="Press again to delete all notes";return}
