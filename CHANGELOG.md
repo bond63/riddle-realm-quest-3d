@@ -2,7 +2,7 @@
 
 Newest first. Put work that is not on the live site yet under a heading called "Unreleased".
 
-## Unreleased
+## 2026-12-27 (detailed realm goals)
 
 ### Changed
 - All 11 realm goal objects are rebuilt in detail (`goal-builds.js`), such as a plank footbridge with ropes and a windmill with cloth sails. Parts not found yet show as a blue copy of the real part.
