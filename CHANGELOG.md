@@ -2,7 +2,7 @@
 
 Newest first. Put work that is not on the live site yet under a heading called "Unreleased".
 
-## Unreleased
+## 2026-12-27 (natural-looking world)
 
 ### Added
 - **A more natural-looking world:** photo textures for ground, rock, bark, wood, sand and snow, real sky photos, leafy trees, grass, flowers and reflecting water in all 11 realms.
