@@ -2,7 +2,7 @@
 
 Newest first. Put work that is not on the live site yet under a heading called "Unreleased".
 
-## Unreleased
+## 2026-12-27 (choose your roll)
 
 ### Added
 - **Choose your roll:** each turn rolls two dice. The child sees where each one leads and picks one. Plain stones say "Mystery Puzzle", so a child cannot use the choice to avoid a subject.
