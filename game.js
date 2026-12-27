@@ -584,6 +584,69 @@
     }
     window.getCurrentRealmTheme = getCurrentRealmTheme;
 
+    /* ---- Realm goals: each right answer finds a part, and three parts open the summit.
+       Progress is simply the right answers in this realm, so nothing new has to be saved. ---- */
+    const GOAL_BONUS_GEMS = 15;
+
+    function getCurrentRealmGoal() {
+        const goals = window.REALM_GOALS;
+        const at = REALM_THEMES.indexOf(getCurrentRealmTheme());
+        return (goals && goals[at]) || null;
+    }
+
+    function partsFound(player) {
+        const p = player || gameState.players[gameState.currentTurnIndex];
+        return Math.min(3, (p && p.realmCorrectCount) || 0);
+    }
+    window.getCurrentRealmGoal = getCurrentRealmGoal;
+    window.getGoalPartsFound = function () { return partsFound(); };
+
+    // A picture of the building site, with the explorer standing beside it
+    function drawGoalPicture(canvasId, player, cheering) {
+        const pic = document.getElementById(canvasId);
+        if (!pic || !player || typeof window.drawExplorerScene !== "function") return;
+        let ok = false;
+        try { ok = window.drawExplorerScene(pic, player, { position: BOARD_TILES - 2, sideTrail: null }, cheering, true); } catch (e) {}
+        pic.classList.toggle("hidden", !ok);
+    }
+
+    function openRealmGoal() {
+        const goal = getCurrentRealmGoal();
+        const modal = document.getElementById("goal-modal");
+        const player = gameState.players[gameState.currentTurnIndex];
+        if (!goal || !modal || !player) return;
+        const found = partsFound(player);
+        document.getElementById("goal-realm").textContent = "Realm " + gameState.level + " · " + getCurrentRealmTheme().name;
+        document.getElementById("goal-title").textContent = goal.icon + " " + goal.title;
+        document.getElementById("goal-story").textContent = found >= 3 ? goal.ending : goal.story;
+        document.getElementById("goal-parts").innerHTML = goal.parts.map(function (p, i) {
+            return '<div class="goal-part ' + (i < found ? "is-found" : "") + '"><span class="goal-part-icon">' + p.icon + '</span><span>' + p.name + '</span>' +
+                '<span class="goal-part-state">' + (i < found ? "✅ Found" : "To find") + '</span></div>';
+        }).join("");
+        document.getElementById("goal-how").textContent = found >= 3
+            ? "The summit is open. Keep hiking!"
+            : "Each right answer finds one part. Find all 3 to open the summit.";
+        document.getElementById("goal-go-btn").textContent = found ? "Keep hiking →" : "Let's go! →";
+        modal.classList.remove("hidden");
+        const pic = document.getElementById("goal-canvas");
+        if (pic) pic.classList.remove("hidden");
+        if (typeof window.setGoalParts === "function") window.setGoalParts(found);
+        drawGoalPicture("goal-canvas", player, found >= 3);
+    }
+
+    function readGoalAloud() {
+        const story = document.getElementById("goal-story");
+        const how = document.getElementById("goal-how");
+        if (!("speechSynthesis" in window)) return;
+        stopReadAloud();
+        try { window.speechSynthesis.speak(new SpeechSynthesisUtterance(story.textContent + " " + how.textContent)); } catch (e) {}
+    }
+
+    function closeRealmGoal() {
+        stopReadAloud();
+        closeModal("goal-modal");
+    }
+
     function pickNextThemeIndex(routeChoice) {
         const current = Number.isInteger(gameState.themeIndex) ? gameState.themeIndex : (gameState.level - 1);
         const wantBiomes = routeChoice === "coast" ? ["coast", "valley"] : ["gorge"];
@@ -1627,6 +1690,7 @@
         updateAllHUD();
         saveExpeditionToLocal();
         showToast("Tap Roll Trail Dice to move, or tap any animal, tree, or stone in the 3D valley!");
+        openRealmGoal();
 
         setTimeout(function () { isJoiningLock = false; }, 350);
     }
@@ -1774,7 +1838,7 @@
         if (lm) return { icon: lm.icon, name: lm.name, note: "+" + lm.bonusGems + " 💎" };
         if (tile.type === "summit") {
             const need = 3 - (player.realmCorrectCount || 0);
-            return { icon: "🏔️", name: "Summit", note: need > 0 ? "🔒 " + need + " more to solve" : "Open!" };
+            return { icon: "🏔️", name: "Summit", note: need > 0 ? "🔒 " + need + (need === 1 ? " part to find" : " parts to find") : "Open!" };
         }
         if (tile.type === "gem") return { icon: "💎", name: "Quartz Vein", note: "+" + (player.specialty === "prospector" ? 20 : 12) + " 💎" };
         if (tile.type === "fork") return { icon: "🔀", name: "Trail Fork", note: "Pick a path" };
@@ -1932,7 +1996,7 @@
                 safeCallSfx("wrong");
                 setGuideExpression("encourage");
                 player.position = Math.max(0, player.position - 4);
-                showToast("🏔️ <strong>Summit Gate Locked!</strong> Solve <strong>" + needed + " more</strong> realm question(s)—moving back 4 tiles!");
+                showToast("🏔️ <strong>The summit is not open yet.</strong> Find <strong>" + needed + " more</strong> " + (needed === 1 ? "part" : "parts") + " first. Back 4 tiles to keep looking!");
                 updateAllHUD();
                 advanceTurn();
                 return;
@@ -2342,11 +2406,27 @@
         if (isCorrect) {
             safeCallSfx("correct");
             setGuideExpression("happy");
-            setChallengeScene("happy", OWL_CHEERS[Math.floor(Math.random() * OWL_CHEERS.length)]);
             player.streak = (player.streak || 0) + 1;
             player.bestStreak = Math.max(player.bestStreak || 0, player.streak);
             player.consecutiveCorrect = (player.consecutiveCorrect || 0) + 1;
             player.realmCorrectCount = (player.realmCorrectCount || 0) + 1;
+
+            // The first three right answers in a realm each find a part for its goal
+            const goal = getCurrentRealmGoal();
+            const partNo = player.realmCorrectCount;
+            const part = goal && partNo <= 3 ? goal.parts[partNo - 1] : null;
+            const goalDone = Boolean(part && partNo === 3);
+            let goalLine = "";
+            if (part) {
+                if (goalDone) addGemsToActivePool(player, GOAL_BONUS_GEMS);
+                goalLine = '<div class="goal-line">' + part.icon + " You found the " + part.name + "! " +
+                    (goalDone ? "The " + goal.thing + " is finished! +" + GOAL_BONUS_GEMS + " 💎 The summit is open."
+                        : partNo + " of 3 parts.") + '</div>';
+                ch.spot = { position: BOARD_TILES - 2, sideTrail: null };
+                if (typeof window.setGoalParts === "function") window.setGoalParts(partNo);
+            }
+            setChallengeScene("happy", goalDone ? "You did it! It's finished!"
+                : (part ? "Look what you found!" : OWL_CHEERS[Math.floor(Math.random() * OWL_CHEERS.length)]));
 
             const sc = ch.specialContext;
             if (sc && sc.onSideTrail && sc.sideKey) {
@@ -2454,6 +2534,7 @@
             if (fb) {
                 fb.className = "q-feedback is-correct";
                 fb.innerHTML = '<div class="font-display text-xl">🎉 Correct! +' + earned + ' 💎</div>' +
+                    goalLine +
                     (specialNote ? ('<div class="text-sm">' + specialNote + '</div>') : "") +
                     (levelMove === "up" ? '<div class="text-sm font-extrabold text-amber-200">🌟 Great work! You are ready for trickier questions.</div>' : "") +
                     (qObj.isReview ? '<div class="text-sm font-extrabold text-amber-200">🔁 You got it this time!</div>' : "") +
@@ -2661,9 +2742,10 @@
         const lStory = document.getElementById("lesson-story");
         const lOcsge = document.getElementById("lesson-ocsge");
         const vModal = document.getElementById("victory-modal");
+        const goal = getCurrentRealmGoal();
         player.summitsReached = (player.summitsReached || 0) + 1;
         if (vTitle) vTitle.textContent = "Realm " + gameState.level + " Summit Reached!";
-        if (vSub) vSub.textContent = player.name + " conquered " + getCurrentRealmTheme().name + "!";
+        if (vSub) vSub.textContent = goal ? goal.icon + " " + goal.ending : (player.name + " explored " + getCurrentRealmTheme().name + "!");
         if (lTitle) lTitle.textContent = lesson.title;
         if (lQuote) lQuote.textContent = "\"" + lesson.quote + "\"";
         if (lStory) lStory.textContent = lesson.story;
@@ -2674,6 +2756,9 @@
         saveExpeditionToLocal();
         setTimeout(function () {
             if (vModal) vModal.classList.remove("hidden");
+            const pic = document.getElementById("victory-canvas");
+            if (pic) pic.classList.remove("hidden");
+            drawGoalPicture("victory-canvas", player, true);
         }, 700);
     }
 
@@ -2737,6 +2822,7 @@
             });
         }
         showToast("Welcome to Realm " + gameState.level + ": " + getCurrentRealmTheme().name + "!");
+        if (!fromRemote) openRealmGoal();
     }
 
     function advanceTurn() {
@@ -2935,6 +3021,7 @@
             updateAllHUD();
             saveExpeditionToLocal();
             showToast("🚀 Connected! Expedition started in Room " + gameState.roomCode + "!");
+            openRealmGoal();
         } else if (data.type === "sync_state" && Array.isArray(data.players)) {
             gameState.players = data.players;
             if (typeof data.currentTurnIndex === "number") gameState.currentTurnIndex = data.currentTurnIndex;
@@ -2950,9 +3037,20 @@
             if (typeof window.rebuildExplorerPawns === "function") window.rebuildExplorerPawns();
             updateAllHUD();
         } else if (data.type === "advance_realm") {
-            if (Array.isArray(data.players)) gameState.players = data.players;
-            if (Array.isArray(data.sideTrails)) gameState.sideTrails = data.sideTrails;
             advanceToNextRealm(data.routeChoice || "gorge", true);
+            // Use the sender's realm exactly, so both devices show the same trail and goal
+            if (Array.isArray(data.players)) gameState.players = data.players;
+            if (Array.isArray(data.boardTiles)) gameState.boardTiles = data.boardTiles;
+            if (Array.isArray(data.sideTrails)) gameState.sideTrails = data.sideTrails;
+            if (Number.isInteger(data.level)) gameState.level = data.level;
+            if (Number.isInteger(data.themeIndex)) gameState.themeIndex = data.themeIndex;
+            if (Number.isInteger(data.currentTurnIndex)) gameState.currentTurnIndex = data.currentTurnIndex;
+            if (typeof window.rebuildWildernessWorld === "function") {
+                try { window.rebuildWildernessWorld(); } catch (e) {}
+            }
+            updateAllHUD();
+            saveExpeditionToLocal();
+            openRealmGoal();
         } else if (data.type === "reaction" && data.message) {
             safeCallSfx("cheer");
             showFloatingReaction(sanitizeName(data.senderName, "Teammate"), String(data.message).slice(0, 40));
@@ -2973,6 +3071,7 @@
         updateAllHUD();
         saveExpeditionToLocal();
         showToast("🚀 Expedition started in Room " + gameState.roomCode + "!");
+        openRealmGoal();
     }
 
     function cancelLobbyToSetup() {
@@ -3661,8 +3760,10 @@
                     : ("Tile " + ((activePlayer.position || 0) + 1) + " / " + BOARD_TILES);
             }
             if (solvesPill) {
-                const solved = activePlayer.realmCorrectCount || 0;
-                solvesPill.textContent = solved >= 3 ? ("✅ " + solved + " / 3 Summit Unlocked") : ("🔒 " + solved + " / 3 Summit Solves");
+                const goal = getCurrentRealmGoal();
+                const found = partsFound(activePlayer);
+                solvesPill.textContent = (goal ? goal.icon : "🔒") + (found >= 3 ? " Done! Summit open" : " " + found + " / 3 parts");
+                if (typeof window.setGoalParts === "function") window.setGoalParts(found);
             }
             if (turnText) turnText.textContent = av.icon + " " + activePlayer.name + "'s Turn";
             if (rollBtn) rollBtn.disabled = !canRoll;
@@ -4015,6 +4116,9 @@
     window.openPauseModal = openPauseModal;
     window.openTrailMenu = openTrailMenu;
     window.chooseRoll = chooseRoll;
+    window.openRealmGoal = openRealmGoal;
+    window.closeRealmGoal = closeRealmGoal;
+    window.readGoalAloud = readGoalAloud;
     window.openFieldGuide = openFieldGuide;
     window.openOutfitterModal = openOutfitterModal;
     window.buyGear = buyGear;

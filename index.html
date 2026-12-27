@@ -453,6 +453,29 @@
         #challenge-card.is-answered #clue-locked-view,
         #challenge-card.is-answered #double-stakes-btn { display: none; }
 
+        /* Realm goals */
+        .goal-picture { display: block; width: 100%; height: 168px; border-radius: 18px; background: #bae6fd; }
+        .goal-picture.hidden { display: none; }
+        #goal-parts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+        .goal-part {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 2px;
+            padding: 8px 4px;
+            border-radius: 14px;
+            border: 2px dashed rgba(148, 163, 184, 0.5);
+            font-weight: 800;
+            font-size: 13px;
+            line-height: 1.2;
+        }
+        .goal-part-icon { font-size: 26px; line-height: 1.2; }
+        .goal-part-state { font-size: 11px; color: #cbd5e1; margin-top: auto; }
+        .goal-part.is-found { border: 2px solid #34d399; background: rgba(16, 185, 129, 0.24); }
+        .goal-part.is-found .goal-part-state { color: #a7f3d0; }
+        .goal-line { font-size: 15px; font-weight: 800; color: #fde68a; margin-top: 2px; }
+        @media (max-height: 700px) { .goal-picture { height: 126px; } #victory-canvas { height: 92px; } }
+
         /* Choose your roll */
         #roll-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
         #roll-choice.hidden { display: none; }
@@ -589,7 +612,7 @@
                 </button>
                 <button type="button" onclick="resetCameraOrbit()" class="hud-pill phone-hide text-amber-200 hover:bg-slate-800 cursor-pointer" title="Center Camera">🔄 Reset</button>
                 <span id="milestone-progress-pill" class="hud-pill phone-hide text-emerald-200">Tile 1 / 28</span>
-                <span id="realm-solves-pill" class="hud-pill text-amber-200">🔒 0 / 3 Summit Solves</span>
+                <button type="button" id="realm-solves-pill" onclick="openRealmGoal()" class="hud-pill text-amber-200 hover:bg-slate-800 cursor-pointer" title="See this realm's goal">0 / 3 parts</button>
             </div>
 
             <div id="players-hud-bar" class="flex flex-wrap items-center gap-1.5 pointer-events-auto"></div>
@@ -782,7 +805,7 @@
                     <p>• <strong>Trail Stones &amp; 20 Landmarks:</strong> Solve Ontario reading, math, science, atlas, and faith puzzles for gems &amp; Field Guide stickers.</p>
                     <p>• <strong>🎟️ Gem Run Tickets:</strong> Every 3 correct answers earns 1 bankable Trail Run ticket!</p>
                     <p>• <strong>🔀 Trail Forks:</strong> Take the High Ridge Shortcut (+4 tiles), Main Valley (+15 💎), or a 2–3 stone Scenic Side Trail!</p>
-                    <p>• <strong>🏔️ Summit Peak:</strong> Solve at least 3 questions in the realm to unlock Summit Peak.</p>
+                    <p>• <strong>🏔️ Summit Peak:</strong> Every realm has something to fix. Each right answer finds a part. Find all 3 to open the summit.</p>
                 </div>
             </div>
 
@@ -1084,7 +1107,7 @@
     <!-- ==================== SUMMIT VICTORY & EXPLORER PASS MODALS ==================== -->
     <div id="victory-modal" class="hidden fixed inset-0 z-50 bg-slate-950/88 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
         <div class="gp-modal max-w-lg w-full p-5 sm:p-6 space-y-4 text-center my-auto">
-            <div class="text-5xl">🏔️🎉</div>
+            <canvas id="victory-canvas" class="goal-picture"></canvas>
             <h3 id="victory-title" class="font-display text-2xl sm:text-3xl font-bold text-amber-300">Summit Reached!</h3>
             <p id="victory-subtitle" class="text-sm font-bold text-emerald-200"></p>
             <div class="gp-section text-left space-y-1.5">
@@ -1192,6 +1215,24 @@
             </div>
             <div id="progress-board"></div>
             <div id="progress-players" class="overflow-y-auto space-y-3 pr-1 flex-1"></div>
+        </div>
+    </div>
+
+    <!-- Realm goal: the thing to fix, opened at the start of a realm and from the parts button -->
+    <div id="goal-modal" class="hidden fixed inset-0 z-50 bg-slate-950/70 flex items-center justify-center p-3 overflow-y-auto">
+        <div class="gp-modal max-w-md w-full p-4 sm:p-5 space-y-3 text-center my-auto">
+            <canvas id="goal-canvas" class="goal-picture"></canvas>
+            <div>
+                <div id="goal-realm" class="text-xs font-bold text-emerald-300"></div>
+                <h3 id="goal-title" class="font-display text-2xl font-bold text-amber-300"></h3>
+            </div>
+            <p id="goal-story" class="q-passage"></p>
+            <div id="goal-parts"></div>
+            <p id="goal-how" class="text-sm font-bold text-slate-200"></p>
+            <div class="flex gap-2">
+                <button type="button" onclick="readGoalAloud()" class="gchip" aria-label="Read the goal to me">🔊 Read</button>
+                <button type="button" id="goal-go-btn" onclick="closeRealmGoal()" class="gbtn gbtn-green flex-1">Let's go! →</button>
+            </div>
         </div>
     </div>
 
@@ -1323,6 +1364,7 @@
     <script src="math-templates.js"></script>
     <script src="curriculum-generators.js"></script>
     <script src="gemrun.js"></script>
+    <script src="realm-goals.js"></script>
     <script src="world3d.js"></script>
     <script src="quests.js"></script>
     <script src="game.js"></script>

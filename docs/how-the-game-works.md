@@ -16,6 +16,7 @@ There is no server and nothing to install. The browser loads `index.html`, and t
 | `math-templates.js` | Math questions that invent new numbers |
 | `curriculum-generators.js` | Chooses the next question and avoids repeats |
 | `gemrun.js` | Gem Run and Trail Dash |
+| `realm-goals.js` | The story, parts and 3D pieces for each realm goal |
 | `world3d.js` | The 3D world |
 | `quests.js` | Trail Quests and the Trail Journal |
 | `game.js` | The main rules: turns, gems, saving, menus and two-device play |
@@ -30,7 +31,7 @@ There is no server and nothing to install. The browser loads `index.html`, and t
 2. A question opens. It cannot be skipped, and Continue appears only after an answer.
 3. A correct answer earns gems. A wrong answer shows the right one and explains it.
 4. Next comes one of these: a Gem Run ticket (every 3rd correct answer), a Trail Quest (every 4th question), or a Trail Dash (other correct answers).
-5. The next turn begins. A summit needs at least 3 correct answers.
+5. The next turn begins. The summit opens after 3 correct answers, which find the 3 parts of the realm goal.
 
 If a Gem Run ticket and a Trail Quest fall on the same question, the quest waits for the next question.
 
@@ -38,6 +39,14 @@ If a Gem Run ticket and a Trail Quest fall on the same question, the quest waits
 - Both choices always lead to different places, and any extra steps are already counted.
 - Plain stones say "Mystery Puzzle" instead of the subject, so children cannot avoid math or reading.
 - In a computer simulation, always picking the higher number gave about 5 questions per realm, random picks about 7, and always the lower about 10.
+
+## Realm goals
+- Each realm has one thing to fix. The first 3 right answers each find a part. A wrong answer never takes a part away.
+- The build stands beside the last stone before the summit. Parts not found yet show as faint blue shapes.
+- The parts found are simply the right answers in this realm, so old saved games still work.
+- In a game with several players, each player finds their own parts. The 3D build shows the parts of the player whose turn it is.
+- There are 11 goals for 11 kinds of realm. After that, realms and goals repeat.
+- To change a story or a build, edit `realm-goals.js`. Keep the goals in the same order as the realms in `game.js`.
 
 ## Trail Quests
 - Every quest earns 15 gems. Quests do **not** count toward the 3 correct answers for a summit, because the game cannot mark open answers.

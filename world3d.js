@@ -54,6 +54,7 @@
     let activeStoneRing = null;
     let hiddenRelicGroup = null;
     let stepMarkers = [];
+    let goalSite = null;
 
     const SURFACE_CACHE = {};
 
@@ -514,6 +515,60 @@
         g.add(deck, cab, roof, pole, summitFlagMesh, arch);
         g.position.copy(pos);
         return g;
+    }
+
+    /* The thing to fix in this realm (realm-goals.js) stands beside the last stone before the summit.
+       Parts not found yet show as faint blue shapes. */
+    function buildGoalSite() {
+        const goal = (typeof window.getCurrentRealmGoal === "function") ? window.getCurrentRealmGoal() : null;
+        if (!goal) return;
+        const makers = {
+            box: function (s) { return new THREE.BoxGeometry(s[0], s[1], s[2]); },
+            cyl: function (s) { return new THREE.CylinderGeometry(s[0], s[1], s[2], 18); },
+            ball: function (s) { return new THREE.SphereGeometry(s[0], 18, 14); },
+            cone: function (s) { return new THREE.ConeGeometry(s[0], s[1], 4); },
+            ring: function (s) { return new THREE.TorusGeometry(s[0], s[1], 10, 28); },
+            bowl: function (s) { return new THREE.SphereGeometry(s[0], 24, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2); }
+        };
+        function pieces(shapes, outline) {
+            const g = new THREE.Group();
+            (shapes || []).forEach(function (s) {
+                const mat = outline
+                    ? new THREE.MeshBasicMaterial({ color: 0x1e40af, transparent: true, opacity: 0.26, depthWrite: false })
+                    : stdMat(s[2], { side: s[0] === "bowl" ? THREE.DoubleSide : THREE.FrontSide });
+                const m = new THREE.Mesh(makers[s[0]](s[1]), mat);
+                m.position.set(s[3][0], s[3][1], s[3][2]);
+                if (s[4]) m.rotation.set(s[4][0], s[4][1], s[4][2]);
+                if (s[5]) m.scale.set(s[5][0], s[5][1], s[5][2]);
+                m.castShadow = !outline;
+                g.add(m);
+            });
+            return g;
+        }
+        const at = getTileWorldPosition((window.BOARD_TILES || 28) - 2);
+        const x = at.x + 3.1;
+        const site = new THREE.Group();
+        site.position.set(x, terrainHeight(x, at.z) + 0.05, at.z);
+        site.rotation.y = -0.3;
+        site.add(pieces(goal.base, false));
+        const parts = goal.parts.map(function (p) {
+            const pair = { real: pieces(p.shapes, false), outline: pieces(p.shapes, true) };
+            site.add(pair.real, pair.outline);
+            return pair;
+        });
+        site.userData.interactInfo = { isTile: true, title: goal.title, fact: goal.story };
+        scene.add(site);
+        interactiveWorldProps.push(site);
+        goalSite = { parts: parts };
+        setGoalParts((typeof window.getGoalPartsFound === "function") ? window.getGoalPartsFound() : 0);
+    }
+
+    function setGoalParts(found) {
+        if (!goalSite) return;
+        goalSite.parts.forEach(function (p, i) {
+            p.real.visible = i < found;
+            p.outline.visible = i >= found;
+        });
     }
 
     function createCairn(x, y, z) {
@@ -1182,6 +1237,7 @@
 
         tileMeshes = [];
         stepMarkers = [];
+        goalSite = null;
         specialTileSprites = [];
         pawnMeshes = {};
         interactiveWorldProps = [];
@@ -1290,6 +1346,7 @@
         scene.add(baseCamp);
         interactiveWorldProps.push(baseCamp);
         scene.add(createSummitTower(getTileWorldPosition((window.BOARD_TILES || 28) - 1)));
+        buildGoalSite();
 
         // Active Stone Highlight Ring
         activeStoneRing = new THREE.Mesh(
@@ -1332,7 +1389,7 @@
                     (tile.type === "gem" ? "Quartz Vein: Solve a question to mine +12 Gems (+20 for Prospectors)!" :
                     tile.type === "hazard" ? "Loose Gravel: Slides back 2 tiles once unless protected by a Safety Helmet." :
                     tile.type === "fork" ? "Trail Fork: Choose High Ridge Shortcut, Valley Path, or Scenic Side Trail!" :
-                    tile.type === "summit" ? "Summit Peak: Solve at least 3 questions in this realm to unlock Summit Peak!" :
+                    tile.type === "summit" ? "Summit Peak: Find all 3 parts for this realm's goal to open it!" :
                     "Trail Stone: Solve an Ontario curriculum puzzle when you land here.")
             };
             scene.add(slab);
@@ -1563,7 +1620,7 @@
 
     /* Takes one picture of the explorer at a stone and copies it onto the question card.
        Everything it moves is put back at once, so the main view never changes. */
-    function drawExplorerScene(target, player, spot, cheering) {
+    function drawExplorerScene(target, player, spot, cheering, noOwl) {
         if (!renderer || !scene || !player || !spot) return false;
         const box = target.getBoundingClientRect();
         if (!box.width || !box.height) return false;
@@ -1572,9 +1629,11 @@
         // Landmarks stand beside the stone, so aim between the two
         const side = spot.sideTrail ? 1 : ((spot.position || 0) % 2 === 0 ? 1 : -1);
         const shot = new THREE.PerspectiveCamera(34, box.width / box.height, 0.1, 280);
-        // The owl sits on the empty side, so the explorer and landmark stay clear of it
-        shot.position.set(at.x - side * 1.2, at.y + 2.5, at.z + 7.3);
-        shot.lookAt(at.x - side * 1.35, at.y + 1.75, at.z);
+        // The owl sits on the empty side, so the explorer and landmark stay clear of it.
+        // With no owl, center the picture between the explorer and the building site.
+        const aim = noOwl ? 1.8 : -1.3;
+        shot.position.set(at.x + side * aim, at.y + 2.5, at.z + 7.3);
+        shot.lookAt(at.x + side * aim, at.y + (noOwl ? 1.6 : 1.75), at.z);
 
         const hidden = specialTileSprites.concat(stepMarkers, activeStoneRing ? [activeStoneRing] : [],
             Object.keys(pawnMeshes).filter(function (id) { return id !== player.id; }).map(function (id) { return pawnMeshes[id]; }));
@@ -2079,7 +2138,7 @@
             (tile.type === "gem" ? "Quartz Vein (+12 Gems)" :
             tile.type === "fork" ? "Trail Fork (Shortcut, Valley, or Scenic Side Trail)" :
             tile.type === "hazard" ? "Loose Gravel (-2 tiles once unless Safety Helmet)" :
-            tile.type === "summit" ? "Summit Peak (3+ realm solves required)" :
+            tile.type === "summit" ? "Summit Peak (find all 3 parts first)" :
             "Ontario Curriculum & Nature Challenge"));
     }
 
@@ -2095,6 +2154,7 @@
     window.rebuildWildernessWorld = rebuildWildernessWorld;
     window.rebuildExplorerPawns = rebuildExplorerPawns;
     window.setStepMarkers = setStepMarkers;
+    window.setGoalParts = setGoalParts;
     window.drawExplorerScene = drawExplorerScene;
     window.celebrateAtPlayer = celebrateAtPlayer;
     window.spawnBurst = spawnBurst;

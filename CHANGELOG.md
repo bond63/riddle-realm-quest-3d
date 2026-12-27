@@ -2,6 +2,19 @@
 
 Newest first. Put work that is not on the live site yet under a heading called "Unreleased".
 
+## Unreleased
+
+### Added
+- **Realm goals** (`realm-goals.js`): every realm now has something to fix, such as a footbridge or a windmill. Each right answer finds one part, and the 3D build grows. Three parts finish it, earn 15 gems and open the summit. There are 11 goals.
+- A goal card at the start of each realm, which can be read aloud. The parts button at the top opens it again.
+- The summit screen shows the finished build and how the story ended.
+
+### Changed
+- "Summit Solves" is now a parts counter. The summit still needs 3 right answers.
+
+### Fixed
+- In a two-device game, the second device built a different trail from realm 2 onward. Both now show the same one.
+
 ## 2026-12-27 (choose your roll)
 
 ### Added
