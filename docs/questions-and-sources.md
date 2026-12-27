@@ -16,8 +16,10 @@ The questions are original. Each has a code for the learning goal it practises.
 
 **Grades 3, 5, 6 and 8, December 2026:** every code was compared with the official lists, including the current Grade 8 History. 360 of 758 learning goals have at least one question.
 
+**Grades 1 and 2, December 2026:** every code was compared with the official lists.
+
 **Not checked yet**
-- The codes for Grades 1, 2 and 9 to 12, and for Family Life.
+- The codes for Grades 9 to 12, and for Family Life.
 - **No teacher has reviewed the 456 added questions for Grades 3 to 8.** AI wrote them, and they were checked by computer for structure. Many of the math answers were also recalculated.
 
 ## Reviewing the questions
