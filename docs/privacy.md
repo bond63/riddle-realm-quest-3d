@@ -8,6 +8,9 @@ Progress, grade, question history, stickers, settings, the parent PIN and typed 
 ## Voice recordings
 Recording is optional, and the browser asks for permission first. A recording stays in memory, is never sent or saved, and is deleted when the quest ends.
 
+## Teacher review page
+`teachers.html` is for adults and is separate from the game. Notes stay in the teacher's browser until they press Send. Then their name or initials, what they teach (optional) and their notes go to Netlify, where the site owner can read them. Delete reviews there once they are no longer needed.
+
 ## Outside services
 The game has no analytics, ads or accounts. However, loading it contacts other companies, and they can see the visitor's internet address:
 

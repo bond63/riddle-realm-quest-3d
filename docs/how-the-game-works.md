@@ -17,6 +17,7 @@ There is no server and nothing to install. The browser loads `index.html`, and t
 | `world3d.js` | The 3D world |
 | `quests.js` | Trail Quests and the Trail Journal |
 | `game.js` | The main rules: turns, gems, saving, menus and two-device play |
+| `teachers.html` | The review page for teachers. It is separate from the game, which does not link to it |
 | `tools/check-questions.js` | Checks the questions for mistakes. The game does not load it |
 | `tools/make-review-page.js` | Makes a page for reading and marking every question. Uses `review-page-template.html` |
 

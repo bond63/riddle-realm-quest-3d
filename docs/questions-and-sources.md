@@ -25,14 +25,22 @@ The questions are original. Each has a code for the learning goal it practises.
 ## Which grades see the extras
 Word scrambles are sorted by grade, from four-letter words in Grade 1 to long science words from Grade 6. Riddles start at Grade 3. Nature and map questions are for Grades 4 to 8.
 
-## Reviewing the questions
+## Teacher reviews
+Teachers open `/teachers.html` on the live site, mark questions and press Send. No account is needed. To send a teacher straight to one grade, add it to the address, for example `/teachers.html#grade-4`.
+
+- **Turn it on once:** in Netlify, open **Forms** and enable form detection, then publish the site again. Send a test review to check it.
+- **Read the reviews:** in Netlify, open **Forms**, then **teacher-review**. Check the spam list too.
+- The page reads the game's own question files, so it is always up to date. If a question changes, teachers see it as not checked.
+- Anyone with the address can open the page and see the answers. The game does not link to it, and it asks search engines not to list it.
+
+## Reviewing the questions offline
 This makes one page with every written question, its answer, clue and explanation. Open it in a browser, mark each question OK or Problem, then copy the problem list:
 
 ```bash
 node tools/make-review-page.js review.html
 ```
 
-Do not publish that page with the game, because it shows all the answers.
+This does not include Trail Quests or the changing-number math questions.
 
 ## Adding a question
 Add a row to the list for its grade in `curriculum-bank-4-7.js` or `curriculum-bank-3-5-6-8.js`:

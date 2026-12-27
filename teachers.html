@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en-CA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Teacher question review</title>
+<style>
+:root{--pine:#124036;--pine2:#1c5a4c;--ink:#17211e;--soft:#55635e;--line:#d3dbd7;--paper:#fff;--ground:#eef3f0;--sun:#f5b82e;--good:#1b6b45;--bad:#a8321f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--ground);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-wrap:anywhere}
+[hidden]{display:none!important}
+h1,h2,h3,p{margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button,select,input{min-height:44px}
+button{cursor:pointer;border:1px solid #9fafa8;border-radius:8px;background:var(--paper);padding:8px 16px;font-weight:600}
+select,input,textarea{width:100%;border:1px solid #8b9b95;border-radius:8px;background:var(--paper);padding:9px 12px}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+header{background:var(--pine);color:#fff;padding:24px 16px}
+.wrap{max-width:1160px;margin:0 auto}
+h1{font-size:clamp(26px,4vw,36px);line-height:1.1}
+header p{max-width:66ch;margin-top:8px;color:#dcebe5}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px 24px;margin:16px 0 0;padding-left:20px}
+.steps li::marker{font-weight:700;color:var(--sun)}
+details{margin-top:14px}summary{cursor:pointer;font-weight:600;min-height:32px}
+details ul{margin:6px 0 0;padding-left:20px;max-width:70ch}header a{color:#ffdf8d}
+.cols{display:grid;grid-template-columns:250px minmax(0,1fr);gap:24px;padding:20px 16px 130px;align-items:start}
+nav{position:sticky;top:12px;max-height:calc(100vh - 110px);overflow:auto}
+nav h2{font-size:16px;margin-bottom:6px}
+nav button{display:block;width:100%;text-align:left;border:0;background:none;padding:7px 10px;font-weight:500}
+nav button[aria-pressed=true]{background:var(--pine);color:#fff}
+nav .r{display:flex;justify-content:space-between;gap:8px}
+nav .t{height:5px;border-radius:3px;background:#c9d5d0;margin-top:4px;overflow:hidden}nav .t i{display:block;height:100%;background:var(--pine2)}
+nav [aria-pressed=true] .t{background:#4c7a6e}nav [aria-pressed=true] .t i{background:var(--sun)}
+.filters{display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:10px}
+.filters label,.f label{font-size:14px;font-weight:600;display:block}label input,label select,label textarea{font-size:16px;font-weight:400}
+#count{margin:14px 0;font-weight:600}
+.q{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:14px}
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;font-size:14px;color:var(--soft)}
+.q .pass{margin-top:8px}.q h3{font-size:18px;line-height:1.35;margin:8px 0}
+.ans{list-style:none;margin:0 0 10px;padding:0}.ans li{padding:4px 0 4px 30px;position:relative}
+.ans li::before{content:"✗";position:absolute;left:6px;color:#7b8984}.ans .right{color:var(--good);font-weight:700}.ans .right::before{content:"✓";color:var(--good)}
+.ex{font-size:15px;color:#3b4844}
+.act{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;align-items:center}
+.act [aria-pressed=true].g{background:var(--good);border-color:var(--good);color:#fff}
+.act [aria-pressed=true].b{background:var(--bad);border-color:var(--bad);color:#fff}
+.st{font-size:14px;color:var(--soft)}
+.f{display:grid;gap:10px;margin-top:12px;padding:14px;border-radius:8px;background:#fbf1ee}
+textarea{min-height:76px;resize:vertical;display:block}
+#bar{position:fixed;inset:auto 0 0;background:var(--pine);color:#fff;padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px))}
+#bar .wrap{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.main{background:var(--sun);border-color:var(--sun);color:#1d1a08}
+dialog{width:min(600px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;border:0;border-radius:12px;padding:20px;color:var(--ink);background:var(--paper)}
+dialog::backdrop{background:rgba(8,28,23,.65)}
+dialog h2{font-size:24px;margin-bottom:8px}dialog .f{background:none;padding:0}
+#msg{margin-top:12px;font-weight:600}#msg.err{color:var(--bad)}#msg.ok{color:var(--good)}
+#out{height:150px;font:14px/1.4 ui-monospace,monospace;margin:10px 0}
+@media(max-width:800px){.cols{grid-template-columns:minmax(0,1fr);gap:14px;padding-top:14px}
+nav{position:static;max-height:none;overflow:visible}#grades{display:flex;gap:6px;overflow-x:auto;padding:3px 3px 8px}#grades button{flex:0 0 128px;background:var(--paper);border:1px solid var(--line)}#grades button[aria-pressed=true]{background:var(--pine)}
+.filters{grid-template-columns:1fr 1fr}.filters .wide{grid-column:1/-1}}
+</style>
+</head>
+<body>
+
+<!-- Netlify looks for this hidden form when the site is published, so that it knows to accept reviews. -->
+<form name="teacher-review" method="POST" data-netlify="true" netlify-honeypot="website" hidden>
+<input name="website"><input name="reviewer"><input name="teaches"><input name="part"><textarea name="summary"></textarea><textarea name="overall"></textarea><textarea name="problems"></textarea><textarea name="looks_good"></textarea><textarea name="cleared"></textarea>
+</form>
+
+<header><div class="wrap">
+<h1>Teacher question review</h1>
+<p>Thank you for helping check The Riddle Realm Quest, a learning game for Ontario students. AI helped write these questions, and a teacher has not reviewed them yet, so please be critical.</p>
+<ol class="steps"><li>Choose a grade.</li><li>Mark each question “Looks good” or “Problem”.</li><li>Press “Send my review”. You can send more than once.</li></ol>
+<details><summary>What to look for</summary><ul>
+<li>Is the marked answer correct, and is it the only correct one?</li>
+<li>Is the wording clear, and right for the grade?</li>
+<li>Does the question fit the curriculum code shown? <a href="https://www.dcp.edu.gov.on.ca/en/curriculum" target="_blank" rel="noopener">Open the Ontario curriculum</a></li>
+<li>Is anything biased, insensitive or out of date?</li>
+</ul></details>
+</div></header>
+
+<div class="wrap cols">
+<nav aria-label="Grades"><h2>Your progress by grade</h2><div id="grades"></div></nav>
+<main>
+<div class="filters">
+<label>Subject<select id="subject"></select></label>
+<label>Show<select id="show"><option value="todo">Not checked yet</option><option value="all">All questions</option><option value="bad">My problems</option><option value="ok">Looks good</option></select></label>
+<label class="wide">Search<input type="search" id="find" placeholder="A word or question number"></label>
+</div>
+<p id="count" role="status"></p>
+<noscript>This page needs JavaScript turned on.</noscript>
+<div id="list"></div>
+<button id="more">Show 20 more</button>
+</main></div>
+
+<div id="bar"><div class="wrap"><span id="tally"></span><button class="main" id="open">Send my review</button></div></div>
+
+<dialog id="send" aria-labelledby="send-title">
+<h2 id="send-title">Send my review</h2>
+<p id="ready"></p>
+<div class="f">
+<label>Your name or initials<input id="who" maxlength="80" autocomplete="name"></label>
+<label>What you teach (optional)<input id="teaches" maxlength="120" placeholder="For example: Grade 4, or high school science"></label>
+<label>Overall comments (optional)<textarea id="overall" maxlength="3000"></textarea></label>
+<p class="ex">Your name and notes go to the game’s creator through Netlify, the company that hosts this website. Please do not include student names.</p>
+</div>
+<p id="msg" role="status"></p>
+<div id="backup" hidden><textarea id="out" readonly aria-label="Your review as text"></textarea><button id="copy">Copy my review</button></div>
+<div class="act"><button class="main" id="go">Send</button><button id="close">Close</button><button id="text">Show as text</button></div>
+<details><summary>Using a shared computer?</summary><p class="ex">Your notes stay in this browser. Send your review first, then clear them for the next teacher.</p><button id="wipe">Clear my notes here</button></details>
+</dialog>
+
+<script src="curriculum-bank.js"></script>
+<script src="curriculum-bank-4-7.js"></script>
+<script src="curriculum-bank-3-5-6-8.js"></script>
+<script src="math-templates.js"></script>
+<script src="curriculum-generators.js"></script>
+<script src="quests.js"></script>
+<script>
+{
+/* Shows everything a child can be asked, using the game's own question files, and collects teachers' notes. */
+const KEY="riddle_realm_teacher_review_v1",PAGE=20,PER_SEND=40;
+const TYPES=["Wrong answer","More than one right answer","Confusing wording","Wrong grade level","Curriculum code does not fit","Biased or insensitive","Spelling or grammar","Something else"];
+const SUBJECTS={lang:"Language",math:"Math",sci:"Science",ss:"Social Studies",hist:"History",geo:"Geography",re:"Religious Education",fle:"Family Life",civ:"Civics"};
+const EXTRA={riddle:["Riddles",3,12],weather:["Nature",4,8],history:["Maps and Canada",4,8],scramble:["Word Scrambles",1,12]};
+const $=id=>document.getElementById(id);
+const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined&&text!=="")e.textContent=text;return e};
+const range=(a,b)=>Array.from({length:b-a+1},(_,i)=>a+i);
+
+// ---- Gather every question ----
+const Q=[];
+ALL_CURRICULUM.forEach(q=>Q.push({id:q.id,grades:[q.grade],subject:SUBJECTS[q.subject]||q.subject,code:q.curriculum||"",pass:q.passage||"",q:q.q,right:String(q.answer),wrong:q.options.filter(o=>o!==q.answer).map(String),clue:q.clue||"",why:q.fact||""}));
+getOtherWrittenQuestions().forEach(q=>{const x=EXTRA[q.kind],m=/\(Grades (\d+) to (\d+)\)$/.exec(q.clue||"");
+  Q.push({id:q.id,grades:q.kind==="scramble"&&m?range(+m[1],+m[2]):range(x[1],x[2]),subject:x[0],code:"",pass:"",q:q.q,right:String(q.answer),wrong:q.options.filter(o=>o!==q.answer).map(String),clue:q.clue||"",why:q.fact||""})});
+MATH_TEMPLATES.forEach((t,i)=>{let s=i*7919+17;const r=(a,b)=>{s=(s*48271)%2147483647;return a+s%(b-a+1)},v=t.make(r);
+  Q.push({id:"math-"+t.id,grades:t.grades,subject:"Math with changing numbers",code:"One example. The game invents new numbers each time.",pass:v[0],q:v[1],right:String(v[2]),wrong:[...new Set(v[3].map(String))].filter(x=>x!==String(v[2])).slice(0,3),clue:v[4],why:v[5]})});
+_trailQuestTest.prompts.forEach(p=>Q.push({id:"quest-"+p[0],grades:range(p[1],p[2]),subject:"Trail Quests",code:"Open activity: write, say or do",pass:p[4],q:p[5],right:"",wrong:[],list:p[6],clue:"",why:p[7]}));
+Q.forEach(q=>{q.text=[q.id,q.subject,q.code,q.pass,q.q,q.right,...q.wrong,q.clue,q.why].join(" ").toLowerCase();
+  let h=5381;for(const c of [q.pass,q.q,q.right,...q.wrong].join("|"))h=(h*33^c.codePointAt(0))>>>0;q.sig=h.toString(36)});
+
+// ---- Notes: kept in this browser until sent. A note belongs to one version of a question. ----
+let store={notes:{},who:"",teaches:"",overall:"",sentOverall:""},saves=true;
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.notes)store=Object.assign(store,s)}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(store));saves=true}catch(e){saves=false}};
+const note=q=>{const n=store.notes[q.id];return n&&n.v===q.sig?n:{}};
+const edit=q=>{let n=store.notes[q.id];if(!n||n.v!==q.sig)n=store.notes[q.id]={v:q.sig};return n};
+const print=n=>JSON.stringify([n.mark||"",n.mark==="bad"?[n.type||"",n.text||"",n.fix||""]:0]);
+const unsent=q=>{const n=note(q);return(n.mark||n.sent)&&print(n)!==n.sent};
+
+// ---- Filters ----
+let grade="";
+const readHash=()=>{const m=/^#grade-(\d+)$/.exec(location.hash);grade=m&&m[1]>=1&&m[1]<=12?+m[1]:""};
+const inGrade=(q,g)=>g===""||q.grades.includes(g);
+$("subject").append(new Option("All subjects",""));[...new Set(Q.map(q=>q.subject))].forEach(s=>$("subject").append(new Option(s,s)));
+function found(){const s=$("subject").value,w=$("show").value,f=$("find").value.trim().toLowerCase();
+  return Q.filter(q=>{const m=note(q).mark;return inGrade(q,grade)&&(!s||q.subject===s)&&(w==="all"||(w==="todo"?!m:m===w))&&(!f||q.text.includes(f))})}
+
+function drawGrades(){const strip=$("grades"),x=strip.scrollLeft;
+  strip.replaceChildren(...["",...range(1,12)].map(g=>{const all=Q.filter(q=>inGrade(q,g)),done=all.filter(q=>note(q).mark).length;
+    const b=el("button"),r=el("span","r"),t=el("span","t"),i=el("i");b.setAttribute("aria-pressed",g===grade);t.style.display="block";i.style.width=100*done/all.length+"%";
+    r.append(el("span","",g===""?"All":"Grade "+g),el("span","",done+"/"+all.length));t.append(i);b.append(r,t);
+    b.onclick=()=>{grade=g;try{history.replaceState(null,"",g===""?location.pathname+location.search:"#grade-"+g)}catch(e){}draw()};return b}));strip.scrollLeft=x}
+function drawTally(){const v=Q.map(note),bad=v.filter(n=>n.mark==="bad").length,done=v.filter(n=>n.mark).length,left=Q.filter(unsent).length;
+  $("tally").textContent=(done?done+" checked, "+bad+(bad===1?" problem":" problems")+(left?". "+left+" not sent yet.":". All sent."):"Nothing checked yet.")+(saves?"":" This browser is not saving, so send before you close.")}
+let wait;const refresh=()=>{save();drawTally();clearTimeout(wait);wait=setTimeout(drawGrades,250)};
+
+function field(label,input){const l=el("label","",label);l.append(input);return l}
+function card(q){const c=el("article","q");c.dataset.id=q.id;const top=el("div","top");
+  top.append(el("span","",q.id+" · "+q.subject+" · "+(q.grades.length>1?"Grades "+q.grades[0]+" to "+q.grades[q.grades.length-1]:"Grade "+q.grades[0])),el("span","",q.code));c.append(top);
+  if(q.pass)c.append(el("p","pass",q.pass));c.append(el("h3","",q.q));
+  if(q.right){const u=el("ul","ans");u.append(el("li","right",q.right),...q.wrong.map(w=>el("li","",w)));c.append(u)}
+  if(q.list)c.append(el("p","ex","Child’s checklist: "+q.list.join("; ")+"."));
+  if(q.clue)c.append(el("p","ex","Clue: "+q.clue));if(q.why)c.append(el("p","ex",(q.list?"Example answer: ":"Explanation: ")+q.why));
+  const a=el("div","act"),g=el("button","g","Looks good"),b=el("button","b","Problem"),st=el("span","st"),f=el("div","f");
+  const type=el("select"),what=el("textarea"),fix=el("textarea");type.append(new Option("Choose one",""),...TYPES.map(t=>new Option(t,t)));what.maxLength=fix.maxLength=1500;
+  f.append(field("What kind of problem?",type),field("What is wrong?",what),field("How would you fix it? (optional)",fix));
+  const n=note(q);type.value=n.type||"";what.value=n.text||"";fix.value=n.fix||"";
+  const paint=()=>{const n=note(q);g.setAttribute("aria-pressed",n.mark==="ok");b.setAttribute("aria-pressed",n.mark==="bad");f.hidden=n.mark!=="bad";st.textContent=n.mark?(unsent(q)?"Saved, not sent yet":"Sent"):""};
+  const mark=m=>{const n=edit(q);n.mark=n.mark===m?"":m;paint();refresh()};
+  g.onclick=()=>mark("ok");b.onclick=()=>{mark("bad");if(!f.hidden)type.focus()};
+  const typed=()=>{const n=edit(q);n.type=type.value;n.text=what.value;n.fix=fix.value;paint();refresh()};
+  type.onchange=what.oninput=fix.oninput=typed;
+  a.append(g,b,st);c.append(a,f);paint();return c}
+function draw(){const m=found();$("list").replaceChildren(...m.slice(0,PAGE).map(card));$("more").hidden=m.length<=PAGE;
+  $("count").textContent=m.length?m.length+(m.length===1?" question":" questions")+" to show":"No questions here. Try another grade, or change “Show”.";drawGrades();drawTally()}
+
+// ---- Sending ----
+const oneLine=s=>String(s||"").replace(/\s+/g," ").trim();
+const describe=q=>{const n=note(q);return"["+q.id+"] "+(n.type||"Problem")+"\nGrade: "+q.grades.join(", ")+" | "+q.subject+"\nQuestion: "+oneLine(q.pass+" "+q.q)+(q.right?"\nMarked answer: "+q.right:"")+"\nWhat is wrong: "+(oneLine(n.text)||"(no details)")+(oneLine(n.fix)?"\nSuggested fix: "+oneLine(n.fix):"")};
+function packets(list){const bad=list.filter(q=>note(q).mark==="bad"),ok=list.filter(q=>note(q).mark==="ok"),clear=list.filter(q=>!note(q).mark),parts=[];
+  for(let i=0;i===0||i<bad.length;i+=PER_SEND){const b=bad.slice(i,i+PER_SEND),first=i===0;
+    parts.push({items:first?[...b,...ok,...clear]:b,data:{problems:b.map(describe).join("\n\n"),looks_good:first?ok.map(q=>q.id).join(", "):"",cleared:first?clear.map(q=>q.id).join(", "):""}})}
+  parts.forEach((p,i)=>{p.data.part=(i+1)+" of "+parts.length;p.data.reviewer=oneLine(store.who);p.data.teaches=oneLine(store.teaches);p.data.overall=i?"":store.overall.trim();p.data.summary=bad.length+(bad.length===1?" problem, ":" problems, ")+ok.length+" look good";p.prints=p.items.map(q=>print(note(q)))});return parts}
+const asText=()=>{const d=packets(Q.filter(q=>note(q).mark)).map(p=>p.data);return["Reviewer: "+(d[0].reviewer||"(no name)"),"Teaches: "+(d[0].teaches||"(not given)"),"Summary: "+d[0].summary,d[0].overall&&"Overall: "+d[0].overall,"","PROBLEMS","",d.map(x=>x.problems).filter(Boolean).join("\n\n")||"None","","LOOKS GOOD","",d[0].looks_good||"None"].filter((x,i)=>i!==3||x).join("\n")};
+const say=(t,c)=>{$("msg").textContent=t;$("msg").className=c||""};
+const backup=()=>{$("backup").hidden=false;$("out").value=asText()};
+const ready=()=>{const l=Q.filter(unsent),b=l.filter(q=>note(q).mark==="bad").length;$("ready").textContent=l.length?"Ready to send: "+b+(b===1?" problem":" problems")+" and "+(l.length-b)+" other "+(l.length-b===1?"mark":"marks")+".":"There are no new marks to send."};
+$("open").onclick=()=>{["who","teaches","overall"].forEach(i=>$(i).value=store[i]);say("");$("backup").hidden=true;resetWipe();ready();$("send").showModal()};
+$("close").onclick=()=>$("send").close();
+["who","teaches","overall"].forEach(i=>$(i).oninput=()=>{store[i]=$(i).value;save();drawTally()});
+$("text").onclick=backup;
+$("copy").onclick=async()=>{$("out").select();try{await navigator.clipboard.writeText($("out").value);$("copy").textContent="Copied"}catch(e){$("copy").textContent="Press Ctrl+C or ⌘C to copy"}setTimeout(()=>$("copy").textContent="Copy my review",2500)};
+$("go").onclick=async()=>{
+  if(!oneLine(store.who)){say("Please add your name or initials first.","err");$("who").focus();return}
+  const list=Q.filter(unsent),overall=store.overall.trim();
+  if(!list.length&&(!overall||overall===store.sentOverall)){say("There is nothing new to send yet.","err");return}
+  $("go").disabled=true;say("Sending…");
+  try{for(const p of packets(list)){
+      if(!/^https?:$/.test(location.protocol))throw new Error("not on the website");
+      const stop=new AbortController(),t=setTimeout(()=>stop.abort(),20000);
+      const r=await fetch("/",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({"form-name":"teacher-review",website:"",...p.data}).toString(),signal:stop.signal}).finally(()=>clearTimeout(t));
+      if(!r.ok)throw new Error("status "+r.status);
+      p.items.forEach((q,i)=>{edit(q).sent=p.prints[i]});if(p.data.overall)store.sentOverall=p.data.overall;save()}
+    say("Sent. Thank you! You can close this and keep checking.","ok")
+  }catch(e){say("Your review could not be sent. Your notes are safe. Try again, or copy the text below and email it to the person who sent you this page.","err");backup()}
+  $("go").disabled=false;ready();draw()};
+let sure=false;const resetWipe=()=>{sure=false;$("wipe").textContent="Clear my notes here"};
+$("wipe").onclick=()=>{if(!sure){sure=true;$("wipe").textContent="Press again to delete all notes";return}
+  store={notes:{},who:"",teaches:"",overall:"",sentOverall:""};save();resetWipe();$("send").close();draw()};
+
+["subject","show"].forEach(i=>$(i).onchange=()=>{draw()});$("find").oninput=()=>{draw()};
+$("more").onclick=()=>{const have=new Set([...$("list").children].map(c=>c.dataset.id)),rest=found().filter(q=>!have.has(q.id));$("list").append(...rest.slice(0,PAGE).map(card));$("more").hidden=rest.length<=PAGE};
+addEventListener("hashchange",()=>{readHash();draw()});
+readHash();draw();
+}
+</script>
+</body></html>
