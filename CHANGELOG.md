@@ -2,6 +2,18 @@
 
 Newest first. Put work that is not on the live site yet under a heading called "Unreleased".
 
+## Unreleased
+
+### Added
+- **A more natural-looking world:** photo textures for ground, rock, bark, wood, sand and snow, real sky photos, leafy trees, grass, flowers and reflecting water in all 11 realms.
+- A modelled explorer, deer, stag and fox that move, in place of ones built from simple shapes.
+- All 20 trail landmarks and the summit tower are rebuilt (`landmarks.js`). Realm goals have new roofs and pools.
+- `nature-kit.js` loads the new pictures and models from `assets/`. `docs/art-credits.md` says where each came from.
+
+### Changed
+- Slow devices ease off by themselves: a softer picture, then fewer plants, then no shadows. A device that still cannot keep up goes back to the simple look.
+- The first visit downloads about 4 MB more. If those files do not arrive, the simple look stays.
+
 ## 2026-12-27 (realm goals)
 
 ### Added
