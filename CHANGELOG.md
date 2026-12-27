@@ -2,6 +2,18 @@
 
 Newest first. Put work that is not on the live site yet under a heading called "Unreleased".
 
+## Unreleased
+
+### Added
+- **Choose your roll:** each turn rolls two dice. The child sees where each one leads and picks one. Plain stones say "Mystery Puzzle", so a child cannot use the choice to avoid a subject.
+- **New question screen:** a picture of the real 3D spot, an owl that reacts to answers, coloured answer letters and a lighter reading panel.
+- **Trail Menu** on phones for Base Camp, Outfitter, Progress, Center view and settings.
+
+### Changed
+- Phones show four buttons along the top instead of eight or more, and the full realm name.
+- Read aloud, clue, spyglass and 2x gems now sit in one row. The spyglass appears only when the child has one.
+- The Cheer button appears only when there are two or more players.
+
 ## 2026-12-27 (fourth update)
 
 ### Added

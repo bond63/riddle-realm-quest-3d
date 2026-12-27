@@ -53,6 +53,7 @@
     let summitFlagMesh = null;
     let activeStoneRing = null;
     let hiddenRelicGroup = null;
+    let stepMarkers = [];
 
     const SURFACE_CACHE = {};
 
@@ -1180,6 +1181,7 @@
         disposeSceneResources();
 
         tileMeshes = [];
+        stepMarkers = [];
         specialTileSprites = [];
         pawnMeshes = {};
         interactiveWorldProps = [];
@@ -1523,6 +1525,102 @@
         rebuildExplorerPawns();
     }
 
+    /* Numbers floating above the two stones a child can choose between */
+    function setStepMarkers(list) {
+        stepMarkers.forEach(function (sp) {
+            if (scene) scene.remove(sp);
+            sp.material.map.dispose();
+            sp.material.dispose();
+        });
+        stepMarkers = [];
+        if (!scene) return;
+        list.forEach(function (item, i) {
+            const canvas = document.createElement("canvas");
+            canvas.width = canvas.height = 128;
+            const ctx = canvas.getContext("2d");
+            ctx.beginPath();
+            ctx.arc(64, 64, 54, 0, Math.PI * 2);
+            ctx.fillStyle = i === 0 ? "#fbbf24" : "#38bdf8";
+            ctx.fill();
+            ctx.lineWidth = 9;
+            ctx.strokeStyle = "#ffffff";
+            ctx.stroke();
+            ctx.fillStyle = "#0f172a";
+            ctx.font = "bold 68px Fredoka, Nunito, sans-serif";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(item.text, 64, 69);
+            const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(canvas), transparent: true, depthTest: false }));
+            const pos = getPlayerTargetWorldPos(item.spot, 0, 1);
+            sp.scale.set(1.5, 1.5, 1);
+            sp.renderOrder = 10;
+            sp.position.set(pos.x, pos.y + 1.5, pos.z);
+            sp.userData = { baseY: pos.y + 1.5 };
+            scene.add(sp);
+            stepMarkers.push(sp);
+        });
+    }
+
+    /* Takes one picture of the explorer at a stone and copies it onto the question card.
+       Everything it moves is put back at once, so the main view never changes. */
+    function drawExplorerScene(target, player, spot, cheering) {
+        if (!renderer || !scene || !player || !spot) return false;
+        const box = target.getBoundingClientRect();
+        if (!box.width || !box.height) return false;
+        const pawn = pawnMeshes[player.id];
+        const at = getPlayerTargetWorldPos(spot, 0, 1);
+        // Landmarks stand beside the stone, so aim between the two
+        const side = spot.sideTrail ? 1 : ((spot.position || 0) % 2 === 0 ? 1 : -1);
+        const shot = new THREE.PerspectiveCamera(34, box.width / box.height, 0.1, 280);
+        // The owl sits on the empty side, so the explorer and landmark stay clear of it
+        shot.position.set(at.x - side * 1.2, at.y + 2.5, at.z + 7.3);
+        shot.lookAt(at.x - side * 1.35, at.y + 1.75, at.z);
+
+        const hidden = specialTileSprites.concat(stepMarkers, activeStoneRing ? [activeStoneRing] : [],
+            Object.keys(pawnMeshes).filter(function (id) { return id !== player.id; }).map(function (id) { return pawnMeshes[id]; }));
+        // Leave out anything tall standing between the camera and the explorer
+        interactiveWorldProps.forEach(function (o) {
+            const info = o.userData.interactInfo;
+            const ahead = o.position.z - at.z;
+            if (!(info && info.isTile) && ahead > 0.8 && ahead < 8 && Math.abs(o.position.x - at.x) < 4.5) hidden.push(o);
+        });
+        const wasVisible = hidden.map(function (o) { return o.visible; });
+        hidden.forEach(function (o) { o.visible = false; });
+        const size = renderer.getSize(new THREE.Vector2());
+        const width = Math.min(size.x, Math.ceil(box.width));
+        const height = Math.min(size.y, Math.round(width * box.height / box.width));
+        const limbs = pawn && pawn.userData.limbs;
+        const saved = pawn && { pos: pawn.position.clone(), rot: pawn.rotation.y,
+            left: limbs ? limbs.leftArm.rotation.x : 0, right: limbs ? limbs.rightArm.rotation.x : 0 };
+        try {
+            if (pawn) {
+                pawn.position.set(at.x, at.y + 0.36 + (cheering ? 0.3 : 0), at.z);
+                pawn.rotation.y = side * 0.25;
+                if (limbs && cheering) limbs.leftArm.rotation.x = limbs.rightArm.rotation.x = -2.6;
+            }
+            renderer.setViewport(0, 0, width, height);
+            renderer.setScissor(0, 0, width, height);
+            renderer.setScissorTest(true);
+            renderer.render(scene, shot);
+            const src = renderer.domElement;
+            const ratio = renderer.getPixelRatio();
+            target.width = Math.floor(width * ratio);
+            target.height = Math.floor(height * ratio);
+            target.getContext("2d").drawImage(src, 0, src.height - target.height, target.width, target.height, 0, 0, target.width, target.height);
+        } finally {
+            renderer.setScissorTest(false);
+            renderer.setViewport(0, 0, size.x, size.y);
+            hidden.forEach(function (o, i) { o.visible = wasVisible[i]; });
+            if (pawn) {
+                pawn.position.copy(saved.pos);
+                pawn.rotation.y = saved.rot;
+                if (limbs) { limbs.leftArm.rotation.x = saved.left; limbs.rightArm.rotation.x = saved.right; }
+            }
+            if (camera) renderer.render(scene, camera);
+        }
+        return true;
+    }
+
     function rebuildExplorerPawns() {
         if (!scene) return;
         Object.values(pawnMeshes).forEach(function (mesh) { scene.remove(mesh); });
@@ -1579,6 +1677,10 @@
         driftingClouds.forEach(function (c) {
             c.position.x += c.userData.speed * dt * 2.4;
             if (c.position.x > 65) c.position.x = -65;
+        });
+
+        stepMarkers.forEach(function (sp, i) {
+            sp.position.y = sp.userData.baseY + Math.abs(Math.sin(nowSec * 3 + i)) * 0.3;
         });
 
         spinningDecor.forEach(function (sd) {
@@ -1879,11 +1981,13 @@
         if (typeof window.showToast === "function") window.showToast("Camera angle centered behind your explorer.");
     }
 
-    function triggerCornerDicePopup(rolledValue) {
+    function triggerCornerDicePopup(rolls) {
         const popup = document.getElementById("corner-dice-popup");
-        const cube = document.getElementById("css-3d-dice-cube");
         const label = document.getElementById("popup-dice-label");
-        if (!popup || !cube) return;
+        const holder = document.getElementById("popup-dice-holder");
+        if (!popup || !holder) return;
+        // The page holds one die; copy it the first time to make the pair
+        if (holder.children.length === 1) holder.appendChild(holder.children[0].cloneNode(true));
 
         if (dicePopupHideTimer) clearTimeout(dicePopupHideTimer);
         popup.classList.remove("hidden");
@@ -1898,14 +2002,18 @@
             4: "rotateX(810deg) rotateY(720deg)"
         };
 
-        cube.style.transition = "none";
-        cube.style.transform = "rotateX(0deg) rotateY(0deg)";
-        void cube.offsetWidth;
-        cube.style.transition = "transform 0.8s cubic-bezier(0.22, 1, 0.36, 1)";
-        cube.style.transform = faceTransforms[rolledValue] || faceTransforms[1];
+        Array.from(holder.children).forEach(function (die, i) {
+            die.classList.toggle("hidden", i >= rolls.length);
+            const cube = die.querySelector(".dice-popup-cube");
+            cube.style.transition = "none";
+            cube.style.transform = "rotateX(0deg) rotateY(0deg)";
+            void cube.offsetWidth;
+            cube.style.transition = "transform 0.8s cubic-bezier(0.22, 1, 0.36, 1)";
+            cube.style.transform = faceTransforms[rolls[i]] || faceTransforms[1];
+        });
 
         setTimeout(function () {
-            if (label) label.textContent = "Rolled " + rolledValue + "!";
+            if (label) label.textContent = rolls.length > 1 ? "Pick one!" : "Rolled " + rolls[0] + "!";
         }, 760);
         dicePopupHideTimer = setTimeout(function () { popup.classList.add("hidden"); }, 2600);
     }
@@ -1986,6 +2094,8 @@
     window.initThreeScene = initThreeScene;
     window.rebuildWildernessWorld = rebuildWildernessWorld;
     window.rebuildExplorerPawns = rebuildExplorerPawns;
+    window.setStepMarkers = setStepMarkers;
+    window.drawExplorerScene = drawExplorerScene;
     window.celebrateAtPlayer = celebrateAtPlayer;
     window.spawnBurst = spawnBurst;
     window.floatTextAtWorld = floatTextAtWorld;

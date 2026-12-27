@@ -26,13 +26,18 @@ There is no server and nothing to install. The browser loads `index.html`, and t
 **Not used by the game:** `cozy_acoustic_audio_engine.js`, `gem_run_side_game_engine.js`, `ontario_curriculum_router_generators.js`, `ontario_grades_1_12_curriculum_bank.js`, `organic_3d_wilderness_engine.js` and `riddle_realm_quest_3d_engine.js` are old copies of the files above. `the_riddle_realm_quest_3d.html` is an older page. They can be removed once the owner agrees.
 
 ## One turn
-1. The player rolls and lands on a tile.
+1. The player rolls two dice, sees where each one leads, and picks one. When every number leads to the same place, such as beside the summit, the explorer simply walks.
 2. A question opens. It cannot be skipped, and Continue appears only after an answer.
 3. A correct answer earns gems. A wrong answer shows the right one and explains it.
 4. Next comes one of these: a Gem Run ticket (every 3rd correct answer), a Trail Quest (every 4th question), or a Trail Dash (other correct answers).
 5. The next turn begins. A summit needs at least 3 correct answers.
 
 If a Gem Run ticket and a Trail Quest fall on the same question, the quest waits for the next question.
+
+## Choosing a roll
+- Both choices always lead to different places, and any extra steps are already counted.
+- Plain stones say "Mystery Puzzle" instead of the subject, so children cannot avoid math or reading.
+- In a computer simulation, always picking the higher number gave about 5 questions per realm, random picks about 7, and always the lower about 10.
 
 ## Trail Quests
 - Every quest earns 15 gems. Quests do **not** count toward the 3 correct answers for a summit, because the game cannot mark open answers.

@@ -1700,32 +1700,130 @@
         if (rollBtn) rollBtn.disabled = true;
         if (diceBadge) diceBadge.textContent = "...";
 
-        const baseRoll = Math.floor(Math.random() * 6) + 1;
-        const bootsBonus = (player.upgrades && player.upgrades.bootsTier >= 2) ? 1 : 0;
-        const tinkererBonus = player.specialty === "tinkerer" ? 1 : 0;
+        // Work out any extra steps before the choice, so the child sees the real landing spot
         const role = getActiveCoopRole();
-        const navBonus = (role && role.id === "navigator") ? 1 : 0;
-        const momentumBonus = (player.streak >= 3) ? 1 : 0;
-        let strideBonus = 0;
-        if ((player.strideBoosts || 0) > 0) {
-            player.strideBoosts--;
-            strideBonus = 2;
-        }
-        const totalSteps = baseRoll + tinkererBonus + bootsBonus + navBonus + momentumBonus + strideBonus;
+        const bonus = ((player.upgrades && player.upgrades.bootsTier >= 2) ? 1 : 0) +
+            (player.specialty === "tinkerer" ? 1 : 0) +
+            ((role && role.id === "navigator") ? 1 : 0) +
+            ((player.streak >= 3) ? 1 : 0) +
+            ((player.strideBoosts || 0) > 0 ? 2 : 0);
+        const choices = rollTwoChoices(player, bonus);
+        const ticket = ++rollTicket;
 
         safeCallSfx("dice");
         setGuideExpression("roll");
         if (typeof window.triggerCornerDicePopup === "function") {
-            try { window.triggerCornerDicePopup(baseRoll); } catch (e) {}
+            try { window.triggerCornerDicePopup(choices.map(function (c) { return c.die; })); } catch (e) {}
         }
 
         setTimeout(function () {
-            if (diceBadge) diceBadge.textContent = String(totalSteps);
-            showToast(totalSteps > baseRoll
-                ? ("🎲 Rolled " + baseRoll + " + " + (totalSteps - baseRoll) + " Bonus = " + totalSteps + " steps!")
-                : ("🎲 " + player.name + " rolled a " + baseRoll + "!"));
-            animatePlayerMovement(player, totalSteps);
+            // A restart or a resumed game during the roll cancels it
+            if (ticket !== rollTicket || !gameState.isRolling) return;
+            pendingRoll = { playerId: player.id, choices: choices };
+            if (choices.length === 1) {
+                chooseRoll(0);
+                return;
+            }
+            showToast("🎲 Two dice! Which way will you go?");
+            renderRollChoice();
         }, 820);
+    }
+
+    /* Choose your roll: two dice, the child picks one. Both always lead to different places. */
+    let pendingRoll = null;
+    let rollTicket = 0;
+
+    function rollTwoChoices(player, bonus) {
+        const dice = [1, 2, 3, 4, 5, 6];
+        for (let i = dice.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            const t = dice[i]; dice[i] = dice[j]; dice[j] = t;
+        }
+        const list = dice.map(function (die) {
+            return { die: die, steps: die + bonus, bonus: bonus, spot: spotAfterSteps(player, die + bonus) };
+        });
+        const spotKey = function (c) { return c.spot.sideTrail ? (c.spot.sideTrail.id + c.spot.sideTrail.step) : c.spot.position; };
+        const second = list.find(function (c) { return spotKey(c) !== spotKey(list[0]); });
+        // Beside the summit every number can lead to the same stone, so there is nothing to choose
+        return second ? [list[0], second].sort(function (x, y) { return x.die - y.die; }) : [list[0]];
+    }
+
+    // One step along the trail. The preview and the real walk both use this, so they always agree.
+    function nextSpot(spot) {
+        const side = getActiveSideTrailForPlayer(spot);
+        if (side) {
+            const step = (spot.sideTrail.step || 0) + 1;
+            return step < side.tiles.length
+                ? { position: spot.position, sideTrail: { id: side.id, step: step } }
+                : { position: Math.min(BOARD_TILES - 1, side.rejoinIndex), sideTrail: null, rejoined: true };
+        }
+        return { position: Math.min(BOARD_TILES - 1, (spot.position || 0) + 1), sideTrail: null };
+    }
+
+    function spotAfterSteps(player, steps) {
+        let spot = { position: player.position || 0, sideTrail: player.sideTrail || null };
+        for (let i = 0; i < steps; i++) spot = nextSpot(spot);
+        return spot;
+    }
+
+    function describeSpot(player, spot) {
+        const side = getActiveSideTrailForPlayer(spot);
+        const tile = side ? side.tiles[spot.sideTrail.step] : gameState.boardTiles[spot.position];
+        if (!tile) return { icon: "🧭", name: "Trail stone", note: "" };
+        const lm = tile.type === "landmark" ? getTrailLandmarkById(tile.landmarkId) : null;
+        if (lm) return { icon: lm.icon, name: lm.name, note: "+" + lm.bonusGems + " 💎" };
+        if (tile.type === "summit") {
+            const need = 3 - (player.realmCorrectCount || 0);
+            return { icon: "🏔️", name: "Summit", note: need > 0 ? "🔒 " + need + " more to solve" : "Open!" };
+        }
+        if (tile.type === "gem") return { icon: "💎", name: "Quartz Vein", note: "+" + (player.specialty === "prospector" ? 20 : 12) + " 💎" };
+        if (tile.type === "fork") return { icon: "🔀", name: "Trail Fork", note: "Pick a path" };
+        if (tile.type === "hazard") {
+            const cleared = gameState.triggeredHazards.indexOf(gameState.level + ":" + spot.position) !== -1;
+            return { icon: "⚠️", name: "Loose Gravel", note: cleared ? "Safe now" : (player.helmets > 0 ? "⛑️ Protected" : "Slide back 2") };
+        }
+        return { icon: "🧭", name: "Mystery Puzzle", note: "Tile " + (spot.position + 1) };
+    }
+
+    function renderRollChoice() {
+        const box = document.getElementById("roll-choice");
+        const row = document.getElementById("roll-row");
+        const player = pendingRoll && gameState.players.find(function (p) { return p.id === pendingRoll.playerId; });
+        const open = Boolean(player && gameState.isRolling && pendingRoll.choices.length > 1);
+        if (!open) pendingRoll = null;
+        if (row) row.classList.toggle("hidden", open);
+        if (box) {
+            box.classList.toggle("hidden", !open);
+            box.innerHTML = open ? pendingRoll.choices.map(function (c, i) {
+                const d = describeSpot(player, c.spot);
+                const steps = c.steps + (c.steps === 1 ? " step" : " steps");
+                return '<button type="button" onclick="chooseRoll(' + i + ')" class="roll-pick roll-pick-' + i + '" aria-label="' + steps + " to " + d.name + '">' +
+                    '<span class="roll-num">' + c.steps + '</span>' +
+                    '<span class="roll-info"><span class="roll-steps">' + steps + (c.bonus ? " (🎲 " + c.die + " + " + c.bonus + ")" : "") + '</span>' +
+                    '<span class="roll-place">' + d.icon + " " + d.name + '</span>' +
+                    '<span class="roll-note">' + d.note + '</span></span></button>';
+            }).join("") : "";
+        }
+        if (typeof window.setStepMarkers === "function") {
+            try {
+                window.setStepMarkers(open ? pendingRoll.choices.map(function (c) { return { spot: c.spot, text: String(c.steps) }; }) : []);
+            } catch (e) {}
+        }
+    }
+
+    function chooseRoll(i) {
+        if (!pendingRoll || !gameState.isRolling || !isMyTurn()) return;
+        const choice = pendingRoll.choices[i];
+        const player = gameState.players.find(function (p) { return p.id === pendingRoll.playerId; });
+        if (!choice || !player) return;
+        pendingRoll = null;
+        renderRollChoice();
+        if ((player.strideBoosts || 0) > 0) player.strideBoosts--;
+        const diceBadge = document.getElementById("dice-result-badge");
+        if (diceBadge) diceBadge.textContent = String(choice.steps);
+        const place = describeSpot(player, choice.spot);
+        showToast("🥾 " + choice.steps + (choice.steps === 1 ? " step" : " steps") + " to " + place.icon + " <strong>" + place.name + "</strong>!");
+        animatePlayerMovement(player, choice.steps);
     }
 
     function animatePlayerMovement(player, stepsRemaining) {
@@ -1737,20 +1835,10 @@
             handleTileLanding(player);
             return;
         }
-        const activeSide = getActiveSideTrailForPlayer(player);
-        if (activeSide) {
-            const nextStep = (player.sideTrail.step || 0) + 1;
-            if (nextStep < activeSide.tiles.length) {
-                player.sideTrail = { id: activeSide.id, step: nextStep };
-            } else {
-                // Rejoin the main trail cleanly!
-                player.sideTrail = null;
-                player.position = Math.min(BOARD_TILES - 1, activeSide.rejoinIndex);
-                showToast("🌿 Rejoined the main trail at <strong>Tile " + (player.position + 1) + "</strong>!");
-            }
-        } else {
-            player.position = Math.min(BOARD_TILES - 1, player.position + 1);
-        }
+        const next = nextSpot(player);
+        player.position = next.position;
+        player.sideTrail = next.sideTrail;
+        if (next.rejoined) showToast("🌿 Rejoined the main trail at <strong>Tile " + (player.position + 1) + "</strong>!");
         safeCallSfx("step");
         updateAllHUD();
         setTimeout(function () { animatePlayerMovement(player, stepsRemaining - 1); }, 260);
@@ -1817,7 +1905,7 @@
                         bonusGems: lm.bonusGems,
                         onSideTrail: true,
                         sideKey: activeSide.id + ":" + sIdx,
-                        badgeOverride: "🌿 Side Trail · " + lm.icon + " " + lm.name + " (+" + lm.bonusGems + " 💎)"
+                        badgeOverride: "🌿 Side Trail · " + lm.icon + " " + lm.name
                     });
                     return;
                 }
@@ -1874,7 +1962,7 @@
                     landmarkId: lm.id,
                     landmarkReward: lm.rewardType,
                     bonusGems: lm.bonusGems,
-                    badgeOverride: lm.icon + " " + lm.name + " · Earn +" + lm.bonusGems + " Gems"
+                    badgeOverride: lm.icon + " " + lm.name
                 });
                 return;
             }
@@ -1885,7 +1973,7 @@
             openChallengeModal(player, "history", {
                 rewardType: "quartz",
                 quartzGems: bonusGems,
-                badgeOverride: "💎 Quartz Vein Check · Earn +" + bonusGems + " Gems"
+                badgeOverride: "💎 Quartz Vein"
             });
             return;
         }
@@ -2032,6 +2120,8 @@
         if (altRewBtn) altRewBtn.classList.add("hidden");
         const dashSkipBtn = document.getElementById("challenge-skip-dash-btn");
         if (dashSkipBtn) dashSkipBtn.classList.add("hidden");
+        const cluePanel = document.getElementById("clue-panel");
+        if (cluePanel) cluePanel.classList.add("hidden");
 
         const isDouble = Boolean(specialContext && specialContext.doubleStakes);
         const qObj = pickQuestionSafe(player, preferredKind, { tierBoost: isDouble });
@@ -2058,6 +2148,8 @@
             qObj: qObj,
             solved: false,
             doubleStakes: isDouble,
+            // Remember where the question opened: the answer can move the explorer
+            spot: { position: player.position, sideTrail: player.sideTrail || null },
             specialContext: specialContext || null,
             rewardInfo: { base: baseGems, bonus: specBonus + qmBonus, total: totalGems }
         };
@@ -2089,6 +2181,8 @@
                 ? specialContext.badgeOverride
                 : ((qObj.isReview ? "🔁 Second Chance · " : "") + (qObj.topic || qObj.kind || "Trail Puzzle") + (isEasier ? "" : " · Grade " + (qObj.grade || getEffectiveGradeSafe(player))));
         }
+        // Most titles already start with their own picture
+        if (catIconEl) catIconEl.classList.toggle("hidden", Boolean(badgeEl && /^\p{Extended_Pictographic}/u.test(badgeEl.textContent)));
         if (rewEl) rewEl.textContent = isDouble ? ("🔥 +" + totalGems + " Gems") : ("💎 +" + totalGems + " Gems");
         if (pWrap && pText) {
             pWrap.classList.toggle("hidden", !qObj.passage);
@@ -2099,7 +2193,10 @@
         const compassTip = (player.upgrades && player.upgrades.compassTier >= 2) ? " 🧭 Compass II: Match key words in the question to the choices." : "";
         if (clueEl) clueEl.textContent = (qObj.clue || "Read the question carefully and check every choice.") + compassTip;
         if (spyCntEl) spyCntEl.textContent = String(player.spyglasses || 0);
-        if (spyBtn) spyBtn.disabled = (player.spyglasses || 0) <= 0;
+        if (spyBtn) {
+            spyBtn.disabled = (player.spyglasses || 0) <= 0;
+            spyBtn.classList.toggle("hidden", spyBtn.disabled);
+        }
 
         const isReader = Boolean(role && role.id === "reader");
         const readerPrompt = document.getElementById("reader-role-prompt");
@@ -2112,6 +2209,7 @@
         if (isReader) {
             if (lockedView) lockedView.classList.add("hidden");
             if (unlockedView) unlockedView.classList.remove("hidden");
+            if (cluePanel) cluePanel.classList.remove("hidden");
         } else {
             if (lockedView) lockedView.classList.remove("hidden");
             if (unlockedView) unlockedView.classList.add("hidden");
@@ -2126,6 +2224,30 @@
 
         const modal = document.getElementById("challenge-modal");
         if (modal) modal.classList.remove("hidden");
+        if (cardEl) cardEl.scrollTop = 0;
+        setChallengeScene("think", qObj.isReview ? "We have seen this one. You can do it!" : (qObj.passage ? "Read the story first." : "Take your time."));
+    }
+
+    /* The picture at the top of a question: the real 3D spot, with the owl reacting to answers */
+    const OWL_CHEERS = ["You got it!", "Great thinking!", "Super work!", "Yes! Well done!"];
+
+    function setChallengeScene(mood, line) {
+        const wrap = document.getElementById("challenge-scene");
+        const ch = gameState.activeChallenge;
+        if (!wrap || !ch) return;
+        wrap.classList.remove("is-think", "is-happy", "is-try");
+        void wrap.offsetWidth;
+        wrap.classList.add("is-" + mood);
+        const say = document.getElementById("challenge-owl-line");
+        if (say) say.textContent = line;
+        const theme = getCurrentRealmTheme();
+        wrap.style.background = "linear-gradient(" + theme.skyTop + "," + theme.skyHorizon + ")";
+        const pic = document.getElementById("challenge-scene-canvas");
+        if (!pic || typeof window.drawExplorerScene !== "function") return;
+        let ok = false;
+        try { ok = window.drawExplorerScene(pic, ch.player, ch.spot, mood === "happy"); } catch (e) {}
+        pic.classList.toggle("hidden", !ok);
+        wrap.classList.toggle("owl-right", !ch.spot.sideTrail && ch.spot.position % 2 === 1);
     }
 
     function openClueLock() {
@@ -2137,6 +2259,8 @@
         const miniView = document.getElementById("clue-mini-puzzle");
         const qEl = document.getElementById("clue-lock-question");
         const optsEl = document.getElementById("clue-lock-options");
+        const cluePanel = document.getElementById("clue-panel");
+        if (cluePanel) cluePanel.classList.remove("hidden");
         if (lockedView) lockedView.classList.add("hidden");
         if (miniView) miniView.classList.remove("hidden");
         if (qEl) qEl.textContent = lock.text;
@@ -2218,6 +2342,7 @@
         if (isCorrect) {
             safeCallSfx("correct");
             setGuideExpression("happy");
+            setChallengeScene("happy", OWL_CHEERS[Math.floor(Math.random() * OWL_CHEERS.length)]);
             player.streak = (player.streak || 0) + 1;
             player.bestStreak = Math.max(player.bestStreak || 0, player.streak);
             player.consecutiveCorrect = (player.consecutiveCorrect || 0) + 1;
@@ -2339,6 +2464,7 @@
         } else {
             safeCallSfx("wrong");
             setGuideExpression("encourage");
+            setChallengeScene("try", "Good try! Let's see why.");
             player.streak = 0;
             player.consecutiveCorrect = 0;
             player.challengeTier = Math.max(1, (player.challengeTier || 1) - 1);
@@ -3551,6 +3677,9 @@
             }
             const momEl = document.getElementById("momentum-badge");
             if (momEl) momEl.classList.toggle("hidden", (activePlayer.streak || 0) < 3);
+            const cheerBtn = document.getElementById("cheer-btn");
+            if (cheerBtn) cheerBtn.classList.toggle("hidden", gameState.players.length < 2);
+            if (pendingRoll) renderRollChoice();
 
             const discount = ((role && role.id === "quartermaster") ? 5 : 0) + (activePlayer.marketDiscount ? 5 : 0);
             const helEl = document.getElementById("owned-helmet-cnt");
@@ -3627,6 +3756,12 @@
             }).join("");
             progEl.innerHTML = segs + markers;
         }
+    }
+
+    // Phones: the buttons that do not fit along the top live in one menu
+    function openTrailMenu() {
+        const m = document.getElementById("menu-modal");
+        if (m) m.classList.remove("hidden");
     }
 
     function openPauseModal() {
@@ -3878,6 +4013,8 @@
     window.hideRestartConfirmBox = hideRestartConfirmBox;
     window.confirmRestartFromPause = confirmRestartFromPause;
     window.openPauseModal = openPauseModal;
+    window.openTrailMenu = openTrailMenu;
+    window.chooseRoll = chooseRoll;
     window.openFieldGuide = openFieldGuide;
     window.openOutfitterModal = openOutfitterModal;
     window.buyGear = buyGear;
