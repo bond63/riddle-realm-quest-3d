@@ -2,7 +2,7 @@
 
 Newest first. Put work that is not on the live site yet under a heading called "Unreleased".
 
-## Unreleased
+## 2026-12-27 (second update)
 
 ### Added
 - **Teacher review page** (`teachers.html`). Teachers mark each question and send their notes, which are collected in Netlify. It includes Trail Quests and one example of each changing-number math question.
