@@ -2,7 +2,7 @@
 
 Newest first. Put work that is not on the live site yet under a heading called "Unreleased".
 
-## Unreleased
+## 2026-12-27 (realm goals)
 
 ### Added
 - **Realm goals** (`realm-goals.js`): every realm now has something to fix, such as a footbridge or a windmill. Each right answer finds one part, and the 3D build grows. Three parts finish it, earn 15 gems and open the summit. There are 11 goals.
