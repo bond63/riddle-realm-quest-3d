@@ -2,7 +2,7 @@
 
 Newest first. Put work that is not on the live site yet under a heading called "Unreleased".
 
-## Unreleased
+## 2026-12-27 (second tries and fairer rewards)
 
 ### Changed
 - **A second try:** the first wrong answer opens the clue and gives one more try for half the gems. Wrong answers no longer move the explorer back.
