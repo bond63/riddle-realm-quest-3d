@@ -22,6 +22,7 @@
     const persistentSeenKeys = new Set();
     const shuffleBags = {};
     let SCRAMBLE_CATALOG = [];
+    const SCRAMBLE_GRADES = [[1, 2], [3, 4], [4, 8], [5, 12], [6, 12]];
     let RIDDLE_CATALOG = [];
     let ECO_CATALOG = [];
     let ATLAS_CATALOG = [];
@@ -351,7 +352,36 @@
         if (catalogsBuilt) return;
         catalogsBuilt = true;
 
+        // Word sets from easiest to hardest. SCRAMBLE_GRADES gives each set's first and last grade.
         const SCRAMBLE_TIERS = [
+            [
+                { word: "FROG", clue: "A green animal that hops and says ribbit.", fact: "Frogs start life as tadpoles." },
+                { word: "TREE", clue: "It is tall and has a trunk and leaves.", fact: "Trees give many animals a home." },
+                { word: "DUCK", clue: "A bird that swims and says quack.", fact: "Ducks have webbed feet that help them paddle." },
+                { word: "PLANT", clue: "It grows in soil and needs sun and water.", fact: "Plants make their own food." },
+                { word: "RIVER", clue: "A long path of moving water.", fact: "Rivers flow to lakes, seas or other rivers." },
+                { word: "FISH", clue: "An animal with fins that lives in water.", fact: "Most fish breathe with gills." },
+                { word: "CAMP", clue: "A place to sleep outside in tents.", fact: "Families camp in parks all over Ontario." },
+                { word: "HILL", clue: "High ground that is smaller than a mountain.", fact: "It is fun to slide down a hill in winter." },
+                { word: "POND", clue: "A small, still body of water.", fact: "Frogs, ducks and turtles live in ponds." },
+                { word: "WIND", clue: "Moving air that can fly a kite.", fact: "Wind can turn big blades to make power." },
+                { word: "GRASS", clue: "Green blades that cover a lawn.", fact: "Rabbits and deer eat grass." },
+                { word: "TENT", clue: "A cloth shelter for camping.", fact: "Pegs hold a tent to the ground." }
+            ],
+            [
+                { word: "BEAVER", clue: "An animal with a flat tail that builds dams.", fact: "The beaver is a national symbol of Canada." },
+                { word: "ISLAND", clue: "Land with water all around it.", fact: "Manitoulin Island is the largest island in a freshwater lake." },
+                { word: "COMPASS", clue: "A tool with a needle that points north.", fact: "A compass needle is a small magnet." },
+                { word: "RACCOON", clue: "A night animal with a black mask and a ringed tail.", fact: "Raccoons have very sensitive front paws." },
+                { word: "THUNDER", clue: "The loud sound that follows lightning.", fact: "We see lightning first because light travels faster than sound." },
+                { word: "BRIDGE", clue: "It lets you cross over a river or road.", fact: "Triangles help make many bridges strong." },
+                { word: "RAINBOW", clue: "Bands of colour in the sky after rain.", fact: "Raindrops bend sunlight and split it into colours." },
+                { word: "FEATHER", clue: "It covers a bird and helps it fly.", fact: "Feathers also keep birds warm and dry." },
+                { word: "BLANKET", clue: "A warm cover for a bed.", fact: "A blanket keeps you warm by trapping your body heat." },
+                { word: "SQUIRREL", clue: "A bushy-tailed animal that hides nuts.", fact: "Squirrels help forests when buried nuts grow into trees." },
+                { word: "MOUNTAIN", clue: "Very high land with a peak.", fact: "Mount Logan in Yukon is Canada's highest mountain." },
+                { word: "LANTERN", clue: "A light you can carry while camping.", fact: "Long ago, many lanterns burned oil or candles." }
+            ],
             [
                 { word: "COMPANION", clue: "A trusted fellow traveler who shares your journey and helps along the trail.", fact: "Derived from Latin words meaning 'with bread'—someone you share a meal with on an expedition." },
                 { word: "EXPEDITION", clue: "An organized journey undertaken by a group of explorers with a specific scientific or geographic goal.", fact: "Famous expeditions mapped the poles, ocean trenches, and the world's highest mountain ranges." },
@@ -380,7 +410,7 @@
                 { word: "SUBTERRANEAN", clue: "Existing, occurring, or built entirely beneath the surface of the Earth.", fact: "Subterranean limestone caves often contain underground rivers and mineral formations." },
                 { word: "PRECIPITATION", clue: "Any form of water—such as rain, snow, sleet, or hail—that falls from clouds to the ground.", fact: "Precipitation is the key stage of the water cycle that replenishes rivers and aquifers." },
                 { word: "EQUILIBRIUM", clue: "A state of physical or ecological balance in which opposing forces or influences are equal.", fact: "Healthy ecosystems maintain natural equilibrium between predators, prey, and plant life." },
-                { word: "OBSERVATORY", clue: "A domed scientific building equipped with powerful telescopes for studying planets, stars, and galaxies.", fact: "Observatories are built on high mountaintops above thick clouds and city lights." },
+                { word: "OBSERVATORY", clue: "A domed scientific building equipped with powerful telescopes for studying planets, stars, and galaxies.", fact: "Many observatories are built on high mountaintops above thick clouds and city lights." },
                 { word: "CONSERVATION", clue: "Careful protection and wise stewardship of wildlife habitats, forests, and fresh water.", fact: "Ontario's conservation areas protect wetlands and floodplains while giving families trails to explore." },
                 { word: "TRANSPIRATION", clue: "The process by which plant leaves release invisible water vapour back into the air.", fact: "A single large oak or maple tree can release hundreds of litres of water vapour on a warm summer day." },
                 { word: "SEDIMENTARY", clue: "Rock formed when layers of sand, mud, or shells are pressed and cemented together over millions of years.", fact: "Sandstone, shale, and fossil-rich limestone are classic sedimentary rocks." }
@@ -441,7 +471,7 @@
             { q: "Why do hikers stack small stones into a cairn along rocky mountain trails?", options: ["To mark the safe trail route above the treeline", "To trap mountain rain", "To block wildlife paths", "To measure wind speed"], answer: "To mark the safe trail route above the treeline", clue: "Where there are no trees to paint trail blazes on, stone stacks point the way.", cardTitle: "Hiker's Stone Cairn", cardIcon: "🗿", fact: "Stacked stone cairns have guided mountain travelers across foggy ridges for thousands of years." },
             { q: "Which 725-kilometre Ontario landform stretches from Niagara Falls to the tip of the Bruce Peninsula and carries Canada's oldest marked footpath?", options: ["The Niagara Escarpment", "The Rocky Mountains", "The Fraser Canyon", "The Arctic Tundra"], answer: "The Niagara Escarpment", clue: "The famous Bruce Trail follows its limestone cliff edge all the way to Tobermory.", cardTitle: "Limestone Gorge Cliffs", cardIcon: "🪨", fact: "The Niagara Escarpment is a UNESCO World Biosphere Reserve home to ancient white cedars over 1,000 years old." },
             { q: "Between New Brunswick and Nova Scotia lies a bay famous for having the highest ocean tides on Earth (up to 16 metres). What is it called?", options: ["The Bay of Fundy", "Georgian Bay", "Hudson Bay", "Thunder Bay"], answer: "The Bay of Fundy", clue: "Its funnel shape sloshes over 100 billion tonnes of Atlantic seawater in and out twice a day!", cardTitle: "Maritime Heat Capacity", cardIcon: "🌊", fact: "At low tide on the Bay of Fundy, hikers can walk on the ocean floor around towering 'flowerpot' sea stacks." },
-            { q: "Fresh water in Lake Superior flows through the Great Lakes and finally reaches the Atlantic Ocean down which major Canadian river?", options: ["The St. Lawrence River", "The Mackenzie River", "The Fraser River", "The Yukon River"], answer: "The St. Lawrence River", clue: "It flows northeast past Kingston, Ottawa's watershed, Montreal, and Quebec City.", cardTitle: "Maritime Heat Capacity", cardIcon: "🌊", fact: "On average, a drop of water stays in Lake Superior for nearly two centuries!" },
+            { q: "Fresh water in Lake Superior flows through the Great Lakes and finally reaches the Atlantic Ocean down which major Canadian river?", options: ["The St. Lawrence River", "The Mackenzie River", "The Fraser River", "The Yukon River"], answer: "The St. Lawrence River", clue: "It flows northeast past Kingston, Montreal and Quebec City.", cardTitle: "Maritime Heat Capacity", cardIcon: "🌊", fact: "On average, a drop of water stays in Lake Superior for nearly two centuries!" },
             { q: "On a trail map's compass rose, if you are hiking halfway between South and West, which intercardinal direction are you heading?", options: ["Southwest (SW)", "Northwest (NW)", "Southeast (SE)", "Northeast (NE)"], answer: "Southwest (SW)", clue: "Intercardinal directions combine North or South first with East or West second.", cardTitle: "Barometric Air Pressure", cardIcon: "🧭", fact: "Compass roses display four cardinal points (N, E, S, W) and four intercardinal points (NE, SE, SW, NW)." },
             { q: "A trail map legend shows a scale bar where 1 centimetre equals 2 kilometres. If Base Camp and Eagle Lookout are 3.5 cm apart on the map, how far is the hike?", options: ["7 kilometres", "5.5 kilometres", "3.5 kilometres", "14 kilometres"], answer: "7 kilometres", clue: "Multiply each centimetre on the map by 2 kilometres in real life (3.5 × 2).", cardTitle: "Hiker's Stone Cairn", cardIcon: "🗿", fact: "Map scales let explorers estimate real walking distance and pack enough water before starting out." },
             { q: "As climbers hike high up a mountain peak, tall forests eventually give way to low alpine shrubs, mosses, and bare rock. What is that boundary called?", options: ["The treeline (timberline)", "The equator", "The continental shelf", "The water table"], answer: "The treeline (timberline)", clue: "Above this elevation, cold temperatures, snow, and fierce winds stop full-sized trees from growing.", cardTitle: "Old-Growth Douglas Fir", cardIcon: "🌲", fact: "Above the alpine treeline, trail crews mark footpaths with stone cairns instead of painted tree blazes." },
@@ -454,7 +484,7 @@
         SCRAMBLE_CATALOG = [];
         SCRAMBLE_TIERS.forEach(function (tierArr, tIdx) {
             tierArr.forEach(function (entry) {
-                SCRAMBLE_CATALOG.push(Object.assign({ tier: tIdx + 1 }, entry));
+                SCRAMBLE_CATALOG.push(Object.assign({ tier: Math.max(1, tIdx - 1), grades: SCRAMBLE_GRADES[Math.min(tIdx, SCRAMBLE_GRADES.length - 1)] }, entry));
             });
         });
         RIDDLE_CATALOG = riddleTemplates.map(function (rt, idx) {
@@ -869,29 +899,29 @@
 
     function dealUnseenScrambleOrRotate(targetGrade) {
         buildExpandedLevelPools();
-        if (!Array.isArray(shuffleBags.scramble)) {
-            const unseen = SCRAMBLE_CATALOG.filter(function (entry) {
-                return !hasSeenQuestionKey("scramble:" + entry.word);
-            });
-            shuffleBags.scramble = fisherYatesShuffle(unseen, sessionRandom);
-        } else {
-            shuffleBags.scramble = shuffleBags.scramble.filter(function (entry) {
-                return !hasSeenQuestionKey("scramble:" + entry.word);
-            });
-        }
+        const words = SCRAMBLE_CATALOG.filter(function (e) { return targetGrade >= e.grades[0] && targetGrade <= e.grades[1]; });
+        const bagKey = "scramble:g" + targetGrade;
+        const unseen = function (e) { return !hasSeenQuestionKey("scramble:" + e.word); };
+        shuffleBags[bagKey] = Array.isArray(shuffleBags[bagKey])
+            ? shuffleBags[bagKey].filter(unseen)
+            : fisherYatesShuffle(words.filter(unseen), sessionRandom);
 
-        if (shuffleBags.scramble.length === 0) {
+        if (shuffleBags[bagKey].length === 0) {
             const rotated = dealFromCurriculumShuffleBags(targetGrade, "story");
             if (rotated) return rotated;
-            clearSpecificHistoryKeys(SCRAMBLE_CATALOG.map(function (e) { return "scramble:" + e.word; }));
-            shuffleBags.scramble = fisherYatesShuffle(SCRAMBLE_CATALOG, sessionRandom);
+            clearSpecificHistoryKeys(words.map(function (e) { return "scramble:" + e.word; }));
+            shuffleBags[bagKey] = fisherYatesShuffle(words, sessionRandom);
         }
 
-        const entry = shuffleBags.scramble.shift();
+        const entry = shuffleBags[bagKey].shift();
         if (!entry) return null;
         recordSeenQuestionKey("scramble:" + entry.word);
         const scrambledDisplay = makeHardScrambleWord(entry.word);
-        const distractors = buildNearMissScrambleDistractors(entry.word);
+        // Short words get other real words as choices; long words get close misspellings.
+        const isShort = entry.grades[1] <= 4;
+        const distractors = isShort
+            ? fisherYatesShuffle(words.filter(function (e) { return e.grades[1] === entry.grades[1] && e.word !== entry.word; }), sessionRandom).slice(0, 3).map(function (e) { return e.word; })
+            : buildNearMissScrambleDistractors(entry.word);
         const opts = uniqueOptions(entry.word, distractors);
         const scrCards = ["Old-Growth Douglas Fir", "Woodland Sword Fern", "Golden Larch Needles", "Hiker's Stone Cairn", "Barometric Air Pressure", "Explorer's Footing"];
         const cardPick = scrCards[stringHash(entry.word) % scrCards.length];
@@ -901,10 +931,10 @@
             subject: "lang",
             grade: targetGrade,
             tier: entry.tier || 1,
-            q: "Decoded Field Journal (" + entry.word.length + " letters): Unscramble [ " + scrambledDisplay + " ] — Clue: " + entry.clue,
+            q: isShort ? "Unscramble [ " + scrambledDisplay + " ]. Clue: " + entry.clue : "Decoded Field Journal (" + entry.word.length + " letters): Unscramble [ " + scrambledDisplay + " ] — Clue: " + entry.clue,
             options: fisherYatesShuffle(opts, sessionRandom),
             answer: entry.word,
-            clue: "Starts with \"" + entry.word.slice(0, 2) + "...\" and ends with \"..." + entry.word.slice(-2) + "\" (" + entry.word.length + " letters total).",
+            clue: isShort ? "It starts with " + entry.word[0] + " and has " + entry.word.length + " letters." : "Starts with \"" + entry.word.slice(0, 2) + "...\" and ends with \"..." + entry.word.slice(-2) + "\" (" + entry.word.length + " letters total).",
             cardTitle: cardPick,
             cardIcon: "🔤",
             fact: entry.fact
@@ -912,6 +942,8 @@
     }
 
     function dealUnseenRiddleOrRotate(targetGrade) {
+        // The riddles are written for about Grade 3 and up
+        if (targetGrade < 3) return dealFromCurriculumShuffleBags(targetGrade, null);
         buildExpandedLevelPools();
         if (!Array.isArray(shuffleBags.riddle)) {
             const unseen = RIDDLE_CATALOG.filter(function (rt) {
@@ -1031,11 +1063,11 @@
         }
 
         // 2b. Blend unseen Ontario Ecology & Canadian Atlas templates (~30% when unseen) with zero repeats
-        if (kindReq === "weather" && targetGrade <= 8 && sessionRandom() < 0.30) {
+        if (kindReq === "weather" && targetGrade >= 4 && targetGrade <= 8 && sessionRandom() < 0.30) {
             const ecoPick = dealUnseenTemplateFromCatalog("eco", "eco", ECO_CATALOG, targetGrade);
             if (ecoPick) return ecoPick;
         }
-        if (kindReq === "history" && targetGrade <= 8 && sessionRandom() < 0.30) {
+        if (kindReq === "history" && targetGrade >= 4 && targetGrade <= 8 && sessionRandom() < 0.30) {
             const atlasPick = dealUnseenTemplateFromCatalog("atlas", "atlas", ATLAS_CATALOG, targetGrade);
             if (atlasPick) return atlasPick;
         }
@@ -1127,7 +1159,7 @@
     function getOtherWrittenQuestions() {
         buildExpandedLevelPools();
         return RIDDLE_CATALOG.concat(ECO_CATALOG, ATLAS_CATALOG).concat(SCRAMBLE_CATALOG.map(function (e) {
-            return { id: "scramble-" + e.word, kind: "scramble", q: "Unscramble the word", answer: e.word, options: [e.word], fact: e.fact, clue: "" };
+            return { id: "scramble-" + e.word, kind: "scramble", q: "Unscramble the word", answer: e.word, options: [e.word], fact: e.fact, clue: "Shown with the letters: " + e.clue + " (Grades " + e.grades.join(" to ") + ")" };
         }));
     }
 

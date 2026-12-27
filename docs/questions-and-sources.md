@@ -22,6 +22,9 @@ The questions are original. Each has a code for the learning goal it practises.
 - The codes for Grades 9 to 12, and for Family Life.
 - **No teacher has reviewed the 456 added questions for Grades 3 to 8.** AI wrote them, and they were checked by computer for structure. Many of the math answers were also recalculated.
 
+## Which grades see the extras
+Word scrambles are sorted by grade, from four-letter words in Grade 1 to long science words from Grade 6. Riddles start at Grade 3. Nature and map questions are for Grades 4 to 8.
+
 ## Reviewing the questions
 This makes one page with every written question, its answer, clue and explanation. Open it in a browser, mark each question OK or Problem, then copy the problem list:
 

@@ -15,6 +15,8 @@ Newest first. Put work that is not on the live site yet under a heading called "
 - "Reset History" also clears learning levels and missed questions.
 
 ### Fixed
+- Word scrambles now match the grade. Younger children could get words such as SUBTERRANEAN. 24 short words were added for Grades 1 to 4.
+- Riddles now start at Grade 3, and nature and map questions at Grade 4, because their wording was too hard for younger children.
 - Corrected 25 questions after an outside review: unclear wording, wrong answers that could be right, and units.
 - Replaced five questions that nearly repeated others.
 - Nine older questions had the wrong curriculum code. Social studies, geography and history labels now name the current documents.
