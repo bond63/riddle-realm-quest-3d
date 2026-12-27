@@ -1,9 +1,11 @@
 /* ============================================================================
-   THE RIDDLE REALM QUEST 3D — BIRDS AND BUTTERFLIES
-   File: birds.js
-   Builds the soaring hawks, the eagle on its nest and the butterflies.
+   THE RIDDLE REALM QUEST 3D — BIRDS, BEAVER AND BUTTERFLIES
+   File: wildlife.js
+   Builds the soaring hawks, the eagle on its nest, the beaver and the
+   butterflies. The deer, stag and fox are ready-made models (nature-kit.js).
    A bird is a smooth body with rows of separate feathers laid over it, the way
-   roof shingles overlap. world3d.js and landmarks.js decide where they go.
+   roof shingles overlap. The beaver is made the same way with tufts of fur.
+   world3d.js and landmarks.js decide where they go.
    ============================================================================ */
 (function () {
     "use strict";
@@ -203,6 +205,83 @@
             neck.rotation.y = look(i) + (look(i + 1) - look(i)) * e;
             neck.rotation.z = Math.sin(i * 7.7) * 0.12;
             g.scale.y = g.scale.x * (1 + Math.sin(now * 1.7) * 0.006);
+        });
+        return g;
+    };
+
+    /* ---------- the beaver ---------- */
+    let beaver = null;
+    function furSurface() {
+        // Separate hairs of different lengths, see-through between the tips
+        const c = document.createElement("canvas"); c.width = 128; c.height = 128;
+        const x = c.getContext("2d");
+        for (let i = 0; i < 230; i++) {
+            const at = rnd() * 128, tall = 60 + rnd() * 66, lean = (rnd() - 0.5) * 16, w = 2.2 + rnd() * 2.6, g = Math.round(165 + rnd() * 90);
+            x.fillStyle = "rgb(" + g + "," + g + "," + g + ")";
+            x.beginPath(); x.moveTo(at - w, 128); x.quadraticCurveTo(at - w * 0.6 + lean * 0.3, 128 - tall * 0.6, at + lean, 128 - tall); x.quadraticCurveTo(at + w * 0.6 + lean * 0.3, 128 - tall * 0.6, at + w, 128); x.fill();
+        }
+        const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4;
+        return kit.keep(new THREE.MeshStandardMaterial({ map: kit.keep(t), vertexColors: true, alphaTest: 0.35, side: THREE.DoubleSide, roughness: 0.78, envMapIntensity: 0.45 }));
+    }
+    function scaleSurface() {
+        const c = document.createElement("canvas"); c.width = c.height = 128;
+        const x = c.getContext("2d"); x.fillStyle = "#8d8d8d"; x.fillRect(0, 0, 128, 128);
+        for (let r = 0; r < 9; r++) for (let k = -1; k < 9; k++) { const px = k * 16 + (r % 2) * 8 + 8, py = r * 16; x.fillStyle = "#dcdcdc"; x.beginPath(); x.ellipse(px, py, 7, 9, 0, 0, TAU); x.fill(); x.strokeStyle = "#4c4c4c"; x.lineWidth = 1.6; x.stroke(); }
+        const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1.5, 2);
+        return kit.keep(new THREE.MeshStandardMaterial({ map: kit.keep(t), vertexColors: true, roughness: 0.55, envMapIntensity: 0.6 }));
+    }
+    function beaverParts() {
+        if (beaver) return beaver;
+        seed = 47;
+        const brown = col(0x6b4326), dark = col(0x3a2415), warm = col(0x9a6a3e), pale = col(0xb98d5f), skin = col(0x231a16), bark = col(0x6d543c), fresh = col(0xe3c48d);
+        const coat = function (t, up, f) { return mix(mix(mix(warm, brown, (up + 0.9) * 0.9), dark, up > 0.6 ? 0.25 : 0), up > 0.2 ? warm : pale, f > 0.7 ? 0.4 : 0); };
+        const under = function (t, up) { return mix(coat(t, up, 0), dark, 0.25); };
+        const B = new Pieces(), F = new Pieces(), H = new Pieces(), HF = new Pieces(), S = new Pieces(), T = new Pieces(), K = new Pieces();
+        const trunk = B.body([[0, 0.17, -0.44, 0.1, 0.09], [0, 0.27, -0.31, 0.29, 0.24], [0, 0.35, -0.08, 0.36, 0.33], [0, 0.5, 0.09, 0.31, 0.29], [0, 0.66, 0.17, 0.225, 0.22], [0, 0.78, 0.2, 0.17, 0.17]], under, null, 24);
+        F.cover(trunk, 0.98, 0.05, 24, 25, 0.15, 0.12, coat);
+        [-1, 1].forEach(function (s) {
+            const thigh = B.body([[s * 0.3, 0.08, -0.26, 0.07, 0.06], [s * 0.31, 0.19, -0.12, 0.14, 0.15], [s * 0.3, 0.19, 0.06, 0.13, 0.13], [s * 0.27, 0.09, 0.17, 0.07, 0.06]], under, null, 16);
+            F.cover(thigh, 0.95, 0.1, 9, 13, 0.12, 0.1, coat);
+            const arm = B.body([[s * 0.21, 0.57, 0.2, 0.09, 0.1], [s * 0.27, 0.45, 0.31, 0.075, 0.08], [s * 0.2, 0.5, 0.45, 0.05, 0.05], [s * 0.135, 0.585, 0.505, 0.034, 0.034]], under, null, 12);
+            F.cover(arm, 0.85, 0.08, 9, 10, 0.075, 0.065, coat);
+            // Dark front paws curled round the stick
+            for (let k = 0; k < 4; k++) { const px = s * (0.085 + k * 0.026); S.body([[px, 0.585, 0.5, 0.013, 0.013], [px, 0.58, 0.555, 0.012, 0.012], [px, 0.615, 0.592, 0.011, 0.011], [px, 0.648, 0.578, 0.006, 0.006]], function () { return skin.clone(); }, null, 7); }
+            S.body([[s * 0.16, 0.565, 0.485, 0.03, 0.025], [s * 0.125, 0.585, 0.515, 0.045, 0.026], [s * 0.1, 0.59, 0.53, 0.02, 0.018]], function () { return skin.clone(); }, null, 9);
+            // Big webbed back feet
+            S.body([[s * 0.27, 0.045, 0.02, 0.05, 0.035], [s * 0.28, 0.04, 0.2, 0.075, 0.03], [s * 0.3, 0.022, 0.36, 0.105, 0.012], [s * 0.305, 0.016, 0.4, 0.1, 0.005]], function () { return skin.clone(); }, null, 12);
+            for (let k = 0; k < 5; k++) { const a = (k - 2) * 0.17 + s * 0.08, x0 = s * 0.28 + (k - 2) * 0.026; S.body([[x0, 0.045, 0.2, 0.016, 0.014], [x0 + Math.sin(a) * 0.12, 0.034, 0.32, 0.015, 0.013], [x0 + Math.sin(a) * 0.21, 0.022, 0.41, 0.011, 0.01], [x0 + Math.sin(a) * 0.25, 0.008, 0.45, 0.002, 0.002]], function (t) { return mix(skin, col(0x6a5a4c), (t - 0.7) * 3); }, null, 7); }
+        });
+        // Flat, scaly paddle of a tail
+        T.body([[0, 0.022, -1.13, 0.03, 0.008], [0, 0.026, -1.08, 0.12, 0.016], [0, 0.032, -0.92, 0.175, 0.022], [0, 0.04, -0.72, 0.16, 0.028], [0, 0.07, -0.54, 0.105, 0.045], [0, 0.13, -0.4, 0.085, 0.07]], function () { return col(0x4a3b33); }, null, 20);
+        // The stick, chewed to pale wood at both ends
+        K.body([[-0.37, 0.612, 0.548, 0.008, 0.008], [-0.33, 0.613, 0.548, 0.021, 0.021], [-0.26, 0.612, 0.55, 0.03, 0.03], [0, 0.62, 0.55, 0.03, 0.031], [0.26, 0.612, 0.552, 0.028, 0.028], [0.33, 0.617, 0.552, 0.02, 0.02], [0.37, 0.614, 0.55, 0.008, 0.008]], function (t) { return t < 0.17 || t > 0.83 || Math.abs(t - 0.5) < 0.055 ? fresh.clone() : mix(bark, dark, rnd() * 0.4); }, V(0, 0, 1), 10);
+        // Head, around a neck joint at (0, 0.78, 0.21)
+        const skull = H.body([[0, 0.02, -0.13, 0.09, 0.09], [0, 0.08, -0.03, 0.17, 0.155], [0, 0.09, 0.09, 0.168, 0.15], [0, 0.062, 0.2, 0.13, 0.112], [0, 0.045, 0.275, 0.098, 0.082], [0, 0.042, 0.315, 0.05, 0.048]], under, null, 20);
+        HF.cover(skull, 0.93, 0.05, 15, 17, function (t) { return 0.12 - t * 0.07; }, function (t) { return 0.1 - t * 0.05; }, function (t, up, f) { return mix(coat(t, up, f), pale, t > 0.6 && up < 0.35 ? 0.55 : 0); });
+        const face = new Pieces();
+        face.body([[0, 0.07, 0.27, 0.03, 0.02], [0, 0.077, 0.315, 0.05, 0.034], [0, 0.066, 0.343, 0.036, 0.026], [0, 0.058, 0.35, 0.008, 0.008]], function () { return col(0x17110f); }, null, 14);
+        [-1, 1].forEach(function (s) {
+            ball(face, V(s * 0.123, 0.128, 0.165), 0.024, 0x0d0907); ball(face, V(s * 0.137, 0.139, 0.182), 0.0055, 0xffffff);
+            face.body([[s * 0.13, 0.17, 0.0, 0.03, 0.01], [s * 0.152, 0.215, 0.005, 0.042, 0.016], [s * 0.16, 0.25, 0.005, 0.026, 0.01], [s * 0.162, 0.262, 0.005, 0.006, 0.004]], function () { return dark.clone(); }, null, 12);
+            // Orange front teeth: the iron in them makes them hard
+            face.body([[s * 0.0165, 0.02, 0.305, 0.015, 0.008], [s * 0.0165, -0.02, 0.318, 0.015, 0.008], [s * 0.0165, -0.044, 0.317, 0.0145, 0.004]], function () { return col(0xe0902f); }, null, 10);
+            for (let k = 0; k < 4; k++) face.body([[s * 0.06, 0.045 - k * 0.012, 0.3, 0.0016, 0.0016], [s * (0.14 + k * 0.006), 0.05 - k * 0.022, 0.32, 0.0013, 0.0013], [s * (0.21 + k * 0.004), 0.035 - k * 0.032, 0.295, 0.0006, 0.0006]], function () { return col(0xcdbfa9); }, null, 4);
+        });
+        const fur = furSurface(), base = kit.keep(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, envMapIntensity: 0.4 }));
+        return (beaver = { trunk: mesh(B, base), fur: mesh(F, fur), skin: mesh(S, smooth()), tail: mesh(T, scaleSurface()), stick: mesh(K, base), skull: mesh(H, base), headFur: mesh(HF, fur), face: mesh(face, smooth()) });
+    }
+    kit.beaver = function () {
+        const P = beaverParts(), g = new THREE.Group(), neck = new THREE.Group(), tail = new THREE.Group();
+        ["trunk", "fur", "skin", "stick"].forEach(function (k) { show(g, P[k], true); });
+        show(tail, P.tail, true); g.add(tail);
+        ["skull", "headFur", "face"].forEach(function (k) { show(neck, P[k], true); });
+        neck.position.set(0, 0.78, 0.21); g.add(neck);
+        // Gnaws for a while, then stops to listen
+        kit.movers.push(function (now) {
+            const cycle = (now * 0.14) % 1, busy = Math.min(1, Math.max(0, Math.sin(cycle * TAU) * 4 + 1.4)), look = (1 - busy) * Math.sin(Math.floor(now * 0.14) * 9.3);
+            neck.rotation.x = 0.16 * busy - 0.12 * (1 - busy) + Math.sin(now * 15) * 0.022 * busy;
+            neck.rotation.y = look * 0.7;
+            tail.rotation.x = Math.max(0, Math.sin(now * 0.9)) * 0.03;
         });
         return g;
     };

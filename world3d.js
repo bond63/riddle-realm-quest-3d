@@ -788,34 +788,41 @@
 
     function createRiverbankBeaver(x, y, z) {
         const g = new THREE.Group();
-        const fur = plainMat(0x5c3317, { roughness: 0.88 });
-        const dark = plainMat(0x1c1410, { roughness: 0.4 });
-        const part = function (r, sx, sy, sz, x, y, z, mat) {
-            const m = new THREE.Mesh(new THREE.SphereGeometry(r, 22, 16), mat || fur);
-            m.scale.set(sx, sy, sz);
-            m.position.set(x, y, z);
-            m.castShadow = true;
-            g.add(m);
-            return m;
-        };
-        const body = part(0.4, 0.92, 0.85, 1.35, 0, 0.36, -0.05);
-        body.rotation.x = -0.2;
-        const head = part(0.24, 0.95, 0.9, 1.1, 0, 0.62, 0.5);
-        const pale = plainMat(0x8a5a34, { roughness: 0.9 });
-        part(0.13, 1.1, 0.8, 1, 0, 0.55, 0.7, pale);
-        part(0.04, 1.3, 0.8, 0.8, 0, 0.61, 0.83, dark);
-        part(0.05, 0.7, 1, 0.3, 0, 0.47, 0.8, plainMat(0xe8c98a));
-        [-1, 1].forEach(function (k) {
-            part(0.028, 1, 1, 1, k * 0.13, 0.7, 0.68, dark);
-            part(0.06, 1, 1, 0.5, k * 0.17, 0.82, 0.42, pale);
-            part(0.09, 0.8, 0.55, 1.5, k * 0.2, 0.06, 0.32, dark);
-            part(0.12, 0.8, 0.5, 1.5, k * 0.3, 0.07, -0.25, dark);
-        });
-        const tail = part(0.3, 0.75, 0.13, 1.5, 0, 0.1, -0.88, plainMat(0x2b211c, { roughness: 0.95 }));
-        g.add(body, head, tail, createContactShadow(0.7));
+        if (rich()) {
+            g.add(kit.beaver());
+            // Turned toward the trail, so children see its face
+            g.rotation.y = 0.75;
+        } else {
+            const fur = plainMat(0x5c3317, { roughness: 0.88 });
+            const dark = plainMat(0x1c1410, { roughness: 0.4 });
+            const part = function (r, sx, sy, sz, x, y, z, mat) {
+                const m = new THREE.Mesh(new THREE.SphereGeometry(r, 22, 16), mat || fur);
+                m.scale.set(sx, sy, sz);
+                m.position.set(x, y, z);
+                m.castShadow = true;
+                g.add(m);
+                return m;
+            };
+            const body = part(0.4, 0.92, 0.85, 1.35, 0, 0.36, -0.05);
+            body.rotation.x = -0.2;
+            const head = part(0.24, 0.95, 0.9, 1.1, 0, 0.62, 0.5);
+            const pale = plainMat(0x8a5a34, { roughness: 0.9 });
+            part(0.13, 1.1, 0.8, 1, 0, 0.55, 0.7, pale);
+            part(0.04, 1.3, 0.8, 0.8, 0, 0.61, 0.83, dark);
+            part(0.05, 0.7, 1, 0.3, 0, 0.47, 0.8, plainMat(0xe8c98a));
+            [-1, 1].forEach(function (k) {
+                part(0.028, 1, 1, 1, k * 0.13, 0.7, 0.68, dark);
+                part(0.06, 1, 1, 0.5, k * 0.17, 0.82, 0.42, pale);
+                part(0.09, 0.8, 0.55, 1.5, k * 0.2, 0.06, 0.32, dark);
+                part(0.12, 0.8, 0.5, 1.5, k * 0.3, 0.07, -0.25, dark);
+            });
+            const tail = part(0.3, 0.75, 0.13, 1.5, 0, 0.1, -0.88, plainMat(0x2b211c, { roughness: 0.95 }));
+            g.add(body, head, tail);
+        }
+        g.add(createContactShadow(0.7));
         g.position.set(x, y, z);
         g.userData = {
-            animType: "beaver",
+            animType: rich() ? "" : "beaver",
             phase: Math.random() * 6,
             interactInfo: {
                 title: "North American Beaver",
