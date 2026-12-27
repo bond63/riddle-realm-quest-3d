@@ -15,6 +15,7 @@ Newest first. Put work that is not on the live site yet under a heading called "
 - "Reset History" also clears learning levels and missed questions.
 
 ### Fixed
+- Replaced five questions that nearly repeated others.
 - Five older questions had the wrong curriculum code. Social studies, geography and history labels now name the current documents.
 
 ## 2026-12-26
