@@ -2,6 +2,15 @@
 
 Newest first. Put work that is not on the live site yet under a heading called "Unreleased".
 
+## Unreleased
+
+### Added
+- 359 new questions for Grades 9 to 12 (`curriculum-bank-9-12.js`). These grades now have about 130 questions each instead of about 40.
+
+### Fixed
+- Two Grade 10 Civics questions had the wrong curriculum code.
+- Grade 10 History and Civics labels now name the current editions (2026 and 2022).
+
 ## 2026-12-27 (third update)
 
 ### Added

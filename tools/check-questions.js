@@ -4,7 +4,7 @@ const fs = require("fs"), path = require("path"), vm = require("vm");
 const page = {};
 page.window = page;
 vm.createContext(page);
-["curriculum-bank.js", "curriculum-bank-4-7.js", "curriculum-bank-3-5-6-8.js", "curriculum-bank-1-2.js"].forEach(function (f) {
+["curriculum-bank.js", "curriculum-bank-4-7.js", "curriculum-bank-3-5-6-8.js", "curriculum-bank-1-2.js", "curriculum-bank-9-12.js"].forEach(function (f) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, "..", f), "utf8"), page);
 });
 const bank = page.ALL_CURRICULUM, problems = [], ids = new Set(), text = new Set(), count = {};
