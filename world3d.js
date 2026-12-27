@@ -1441,15 +1441,18 @@
 
         const bfCols = [0xfef08a, 0x38bdf8, 0xf472b6, 0xfb923c];
         for (let b = 0; b < 5; b++) {
-            const bf = new THREE.Group();
-            const mat = new THREE.MeshBasicMaterial({ color: bfCols[b % bfCols.length], side: THREE.DoubleSide });
-            const wL = createButterflyWing(-1, mat);
-            const wR = createButterflyWing(1, mat);
-            const bodyMat = new THREE.MeshBasicMaterial({ color: 0x1c1917 });
-            const bug = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 6), bodyMat);
-            bug.scale.y = 5;
-            bf.add(bug);
-            bf.add(wL, wR);
+            const bf = rich() ? kit.butterfly([0xf59a1f, 0x3f86d8, 0xe8c832, 0xd86a2a][b % 4]) : new THREE.Group();
+            let wL = bf.userData.left, wR = bf.userData.right;
+            if (!rich()) {
+                const mat = new THREE.MeshBasicMaterial({ color: bfCols[b % bfCols.length], side: THREE.DoubleSide });
+                wL = createButterflyWing(-1, mat);
+                wR = createButterflyWing(1, mat);
+                const bodyMat = new THREE.MeshBasicMaterial({ color: 0x1c1917 });
+                const bug = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 6), bodyMat);
+                bug.scale.y = 5;
+                bf.add(bug);
+                bf.add(wL, wR);
+            }
             const anchor = getTileWorldPosition(3 + b * 4);
             bf.position.set(anchor.x + (b % 2 === 0 ? 2.4 : -2.4), anchor.y + 1.5, anchor.z);
             bf.userData = { anchor: anchor, wL: wL, wR: wR, phase: b * 1.3 };
@@ -1848,18 +1851,21 @@
         }
 
         for (let hIdx = 0; hIdx < 3; hIdx++) {
-            const hawk = new THREE.Group();
-            const wMat = plainMat(0x6b4423, { roughness: 0.8, side: THREE.DoubleSide });
-            const body = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10), wMat);
-            body.scale.set(0.8, 0.75, 2.5);
-            const lW = createHawkWing(-1, wMat);
-            const rW = createHawkWing(1, wMat);
-            const tail = new THREE.Mesh(new THREE.CircleGeometry(0.34, 8, Math.PI * 1.32, Math.PI * 0.36), wMat);
-            tail.rotation.x = Math.PI / 2;
-            tail.position.z = -0.25;
-            tail.rotation.z = Math.PI;
-            hawk.add(tail);
-            hawk.add(body, lW, rW);
+            const hawk = rich() ? kit.hawk() : new THREE.Group();
+            let lW = null, rW = null;
+            if (!rich()) {
+                const wMat = plainMat(0x6b4423, { roughness: 0.8, side: THREE.DoubleSide });
+                const body = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10), wMat);
+                body.scale.set(0.8, 0.75, 2.5);
+                lW = createHawkWing(-1, wMat);
+                rW = createHawkWing(1, wMat);
+                const tail = new THREE.Mesh(new THREE.CircleGeometry(0.34, 8, Math.PI * 1.32, Math.PI * 0.36), wMat);
+                tail.rotation.x = Math.PI / 2;
+                tail.position.z = -0.25;
+                tail.rotation.z = Math.PI;
+                hawk.add(tail);
+                hawk.add(body, lW, rW);
+            }
             hawk.position.set(0, 10 + hIdx * 1.8, 12 - hIdx * 18);
             hawk.userData = {
                 animType: "hawk",
@@ -1868,6 +1874,7 @@
                 phase: hIdx * 2.1,
                 leftWing: lW,
                 rightWing: rW,
+                wings: hawk.userData.wings,
                 interactInfo: {
                     title: "Red-Tailed Valley Hawk",
                     fact: "Hawks ride rising warm air currents called thermals so they can soar for hours without flapping!"
@@ -2127,7 +2134,9 @@
         }
 
         animatedWildlife.forEach(function (w) {
-            if (w.userData.animType === "hawk") {
+            if (w.userData.wings) {
+                kit.flyHawk(w, nowSec);
+            } else if (w.userData.animType === "hawk") {
                 const t = nowSec * 0.7 + w.userData.phase;
                 w.position.x = Math.cos(t) * 9.5;
                 w.position.z = w.userData.baseZ + Math.sin(t) * 6.5;

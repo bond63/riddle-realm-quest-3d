@@ -261,14 +261,11 @@
             [[0.6, 1.05, 0.7, 0.15], [-0.55, 0.85, 1.1, -0.1], [-0.3, 1.25, 1.55, 0.25], [0.35, 1.3, 1.52, -0.2]].forEach(function (b) { pole(g, V(0.02, b[1], 0), V(b[0], b[2] < b[1] ? b[1] + 0.35 : b[2], b[3]), 0.045, bark(), 0.015); });
             put(g, new THREE.CylinderGeometry(0.4, 0.22, 0.16, 18), plain(0x5a4530, 1), 0, 1.62, 0);
             sticks(g, 46, function (i) { const a = i * 0.77, r = between(0.32, 0.45), y = 1.54 + (i % 5) * 0.048, b = a + between(0.8, 1.2); return [V(Math.cos(a) * r, y, Math.sin(a) * r), V(Math.cos(b) * r, y + between(-0.03, 0.05), Math.sin(b) * r)]; }, 0.019);
-            const brown = plain(0x3f2a1c, 0.9), white = plain(0xf4f1ea, 0.85), gold = plain(0xe5a52c, 0.5), E = new THREE.Group();
-            const prof = [[0.001, 0], [0.07, 0.02], [0.125, 0.12], [0.135, 0.22], [0.1, 0.34], [0.065, 0.41]].map(function (q) { return new THREE.Vector2(q[0], q[1]); });
-            put(E, new THREE.LatheGeometry(prof, 20), brown, 0, 0, 0, -0.18);
-            [-1, 1].forEach(function (s) { put(E, new THREE.SphereGeometry(0.1, 16, 12), brown, s * 0.105, 0.19, -0.03, -0.25, 0, s * 0.1).scale.set(0.5, 1.9, 1.1); put(E, new THREE.SphereGeometry(0.013, 8, 8), plain(0x120c08, 0.2), s * 0.052, 0.475, 0.0); });
-            put(E, new THREE.SphereGeometry(0.078, 18, 14), white, 0, 0.45, -0.05).scale.set(0.95, 1.05, 1.1);
-            put(E, new THREE.ConeGeometry(0.03, 0.095, 10), gold, 0, 0.435, 0.065, 1.95); put(E, kit.softBox(0.13, 0.02, 0.2), white, 0, 0.02, -0.17, 0.5);
-            E.position.set(0.02, 1.68, 0.05); E.rotation.y = -0.45; E.scale.setScalar(1.15); E.userData.live = true; g.add(E);
-            kit.movers.push(function (now) { E.rotation.y = -0.45 + Math.sin(now * 0.6) * 0.5; });
+            // Dry grass lining the bowl of the nest
+            const straw = plain(0xb99a5c, 1);
+            for (let k = 0; k < 110; k++) { const r = Math.sqrt(rnd()) * 0.31, a = k * 2.4, b = rnd() * 6.3, x = Math.cos(a) * r, z = Math.sin(a) * r, h = 1.7 + r * 0.12; pole(g, V(x - Math.cos(b) * 0.1, h + rnd() * 0.012, z - Math.sin(b) * 0.1), V(x + Math.cos(b) * 0.1, h + rnd() * 0.012, z + Math.sin(b) * 0.1), 0.0035, straw); }
+            const E = kit.eagle();
+            E.position.set(0.02, 1.712, 0.05); E.rotation.y = -0.45; E.scale.setScalar(1.35); g.add(E);
             boulder(g, 2, 0.5, 0.42, 0, 0.3, 1); grow(g, "fern", 0.42, -0.5, 0.35); grow(g, "grass", 0.5, 0.2, 0.62);
         },
         fossil_bed: function (g) {

@@ -385,15 +385,12 @@
                 }
             ],
             done: function (g) {
-                const sh = new THREE.Shape(); sh.moveTo(0, 0.02); sh.bezierCurveTo(0.03, 0.14, 0.17, 0.17, 0.16, 0.07); sh.bezierCurveTo(0.16, 0.02, 0.08, 0.01, 0.06, 0); sh.bezierCurveTo(0.14, -0.02, 0.11, -0.13, 0.05, -0.1); sh.bezierCurveTo(0.02, -0.08, 0, -0.04, 0, 0.02);
-                const wing = new THREE.ShapeGeometry(sh, 8);
                 [0xf08a24, 0x4d8fe0, 0xf2cf3a, 0xd765a8, 0xf08a24].forEach(function (hex, i) {
-                    const b = new THREE.Group(), m = plain(hex, 0.7, { side: THREE.DoubleSide }), L = put(b, wing, m), R = put(b, wing, m);
-                    put(b, new THREE.SphereGeometry(0.012, 8, 8), plain(0x1d1712, 0.9)).scale.set(1, 6, 1);
-                    b.userData.live = true; b.rotation.x = -0.9; g.add(b);
+                    const b = kit.butterfly(hex), L = b.userData.left, R = b.userData.right;
+                    b.rotation.x = -0.9; g.add(b);
                     kit.movers.push(function (now) {
                         const t = now * 0.5 + i * 2.1, f = 0.25 + Math.abs(Math.sin(now * 9 + i)) * 1.0;
-                        L.rotation.y = -f; R.rotation.y = Math.PI + f;
+                        L.rotation.y = f; R.rotation.y = -f;
                         b.position.set(Math.sin(t) * 1.1, 1.65 + Math.sin(t * 1.7 + i) * 0.35 + i * 0.09, 0.35 + Math.cos(t * 1.3) * 0.45);
                         b.rotation.z = Math.cos(t) * 0.7;
                     });

@@ -20,6 +20,7 @@ There is no server and nothing to install. The browser loads `index.html`, and t
 | `nature-kit.js` | Loads the pictures and 3D models, and makes the plants, ground, water, explorer and animals |
 | `landmarks.js` | Builds the 20 trail landmarks and the summit tower |
 | `goal-builds.js` | Builds the detailed 3D version of each realm goal and makes finished ones move |
+| `birds.js` | Builds the hawks, the eagle and the butterflies, and moves their wings |
 | `world3d.js` | The 3D world: decides where everything goes and moves it |
 | `assets/` | The photo textures and 3D models. Sources are in [art-credits.md](art-credits.md) |
 | `vendor/` | Three small helper programs made by others, which open the 3D models |

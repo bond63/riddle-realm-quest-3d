@@ -2,6 +2,12 @@
 
 Newest first. Put work that is not on the live site yet under a heading called "Unreleased".
 
+## Unreleased
+
+### Changed
+- The hawks and the eagle are rebuilt feather by feather (`birds.js`), with hooked beaks and talons. Hawks now glide with a few wing beats, and the eagle turns its head to look around.
+- Butterflies have patterned wings.
+
 ## 2026-12-27 (detailed realm goals)
 
 ### Changed
