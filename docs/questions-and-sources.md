@@ -1,7 +1,7 @@
 # Questions and sources
 
 ## How many
-The question files hold 974 written questions. Run `node tools/check-questions.js` for the current count by grade and subject. The game also has riddles, word scrambles, nature and map questions, and math that makes new numbers each time.
+The question files hold 1,167 written questions. Run `node tools/check-questions.js` for the current count by grade and subject. The game also has riddles, word scrambles, nature and map questions, and math that makes new numbers each time.
 
 ## Where they come from
 The questions are original. Each has a code for the learning goal it practises.
