@@ -2,7 +2,7 @@
 
 Newest first. Put work that is not on the live site yet under a heading called "Unreleased".
 
-## Unreleased
+## 2026-12-27 (third update)
 
 ### Added
 - 193 new questions for Grades 1 and 2 (`curriculum-bank-1-2.js`), so younger players see repeats much later.
