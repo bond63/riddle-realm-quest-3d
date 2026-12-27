@@ -16,9 +16,10 @@ There is no server and nothing to install. The browser loads `index.html`, and t
 | `math-templates.js` | Math questions that invent new numbers |
 | `curriculum-generators.js` | Chooses the next question and avoids repeats |
 | `gemrun.js` | Gem Run and Trail Dash |
-| `realm-goals.js` | The story, parts and 3D pieces for each realm goal |
+| `realm-goals.js` | The story, part names and simple shapes for each realm goal |
 | `nature-kit.js` | Loads the pictures and 3D models, and makes the plants, ground, water, explorer and animals |
 | `landmarks.js` | Builds the 20 trail landmarks and the summit tower |
+| `goal-builds.js` | Builds the detailed 3D version of each realm goal and makes finished ones move |
 | `world3d.js` | The 3D world: decides where everything goes and moves it |
 | `assets/` | The photo textures and 3D models. Sources are in [art-credits.md](art-credits.md) |
 | `vendor/` | Three small helper programs made by others, which open the 3D models |
@@ -50,7 +51,8 @@ If a Gem Run ticket and a Trail Quest fall on the same question, the quest waits
 - The parts found are simply the right answers in this realm, so old saved games still work.
 - In a game with several players, each player finds their own parts. The 3D build shows the parts of the player whose turn it is.
 - There are 11 goals for 11 kinds of realm. After that, realms and goals repeat.
-- To change a story or a build, edit `realm-goals.js`. Keep the goals in the same order as the realms in `game.js`.
+- To change a story, edit `realm-goals.js`. Keep the goals in the same order as the realms in `game.js`.
+- To change how a goal looks, edit `goal-builds.js`. Its `thing` name and three parts must match `realm-goals.js`. If they do not match, the simple shapes appear.
 
 ## How the world is drawn
 - The game starts with simple shapes, then swaps in the detailed world once its files arrive. If they never arrive, the simple shapes stay.

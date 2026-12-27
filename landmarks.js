@@ -27,8 +27,9 @@
     function plain(hex, rough, extra) { return mat("p" + hex + (rough || "") + (extra ? JSON.stringify(extra) : ""), function () { return new THREE.MeshStandardMaterial(Object.assign({ color: hex, roughness: rough || 0.8, envMapIntensity: 0.6 }, extra || {})); }); }
     function water(hex) {
         return mat("w" + hex, function () {
-            const m = new THREE.MeshStandardMaterial({ color: hex, roughness: 0.1, normalMap: kit.tex.water, envMapIntensity: 1, transparent: true, opacity: 0.88 });
-            m.normalScale.set(0.22, 0.22);
+            const m = new THREE.MeshStandardMaterial({ color: hex, roughness: 0.1, normalMap: kit.tex.water, envMapIntensity: 0.55, transparent: true, opacity: 0.92 });
+            m.color.multiplyScalar(0.62);
+            m.normalScale.set(0.4, 0.4);
             return m;
         });
     }
@@ -107,7 +108,7 @@
             put(g, new THREE.SphereGeometry(0.02, 8, 8), plain(0xd6a83c, 0.3, { metalness: 0.7 }), x - w * 0.14, y + h * 0.33, f + 0.055);
             win(x + w * 0.22, y + h * 0.56, w * 0.24);
         } else win(x, y + h * 0.52, Math.min(w, h) * 0.42);
-        gable(g, w, d, roofH, x, y + h, z, roofTone);
+        if (roofTone) gable(g, w, d, roofH, x, y + h, z, roofTone);
     }
     function ladder(g, a, b, wide) {
         [-1, 1].forEach(function (s) { pole(g, a.clone().add(V(s * wide / 2, 0, 0)), b.clone().add(V(s * wide / 2, 0, 0)), 0.024, wood()); });
@@ -471,18 +472,10 @@
         merge(g);
         return g;
     };
-    // Better versions of two shapes used by the realm goals: shingled roofs and
-    // pools. Everything else keeps its plain shape (returns nothing).
+    // A shingled cone roof. Other shapes have no better version (returns nothing).
     kit.goalPiece = function (s) {
         const g = new THREE.Group(), size = s[1];
-        if (s[0] === "box" && size[0] >= 2.5 && size[1] < 0.1) {
-            seed = 77;
-            pool(g, size[0] / 2, size[2] / 2, 0x2c8aa6, 0, 0.03, 0);
-            for (let k = 0; k < 12; k++) {
-                const a = k / 12 * TAU;
-                boulder(g, k, between(0.2, 0.42), Math.cos(a) * size[0] * 0.54, -0.08, Math.sin(a) * size[2] * 0.56, k);
-            }
-        } else if (s[0] === "cone" && size[0] >= 0.5) {
+        if (s[0] === "cone" && size[0] >= 0.5) {
             // Square roofs are turned to line up with a building; round ones cap a tower
             const sides = s[4] ? 4 : 24, rows = Math.max(5, Math.round(size[0] * 5)), step = size[1] / rows;
             for (let k = 0; k < rows; k++) {
@@ -494,6 +487,11 @@
         } else return null;
         merge(g);
         return g;
+    };
+    // The same building pieces, for goal-builds.js
+    kit.tools = {
+        V: V, TAU: TAU, put: put, plank: plank, pole: pole, rope: rope, pool: pool, boulder: boulder, grow: grow, gable: gable, cabin: cabin, ladder: ladder, mist: mist, merge: merge,
+        wood: wood, bark: bark, rock: rock, plain: plain, water: water, between: between, rnd: rnd, reseed: function (n) { seed = n; }
     };
     kit.clearLandmarkSurfaces = function () { mats = {}; };
 })();

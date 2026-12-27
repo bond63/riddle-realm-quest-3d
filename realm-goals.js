@@ -4,7 +4,8 @@
    There is one goal for each realm in REALM_THEMES (game.js), in the same order.
 
    story, ending  short sentences a young child can follow
-   parts          three things to find; "shapes" are the 3D pieces each one adds
+   parts          three things to find; "shapes" are the simple 3D pieces each one adds
+                  (used only when the detailed builds in goal-builds.js cannot be)
    base           pieces that are there from the start (optional)
 
    A shape is [kind, size, colour, position, rotation (optional), stretch (optional)]

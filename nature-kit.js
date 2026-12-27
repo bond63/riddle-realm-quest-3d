@@ -766,6 +766,8 @@
         return g;
     }
     kit.softBox = softBox;
+    // Marks a picture as shared, so it is not thrown away with a realm
+    kit.keep = function (tex) { shared.add(tex); return tex; };
     kit.soften = function (root) {
         root.traverse(function (o) {
             if (!o.isMesh || !o.geometry) return;

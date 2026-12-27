@@ -663,7 +663,7 @@
                 const mat = outline
                     ? new THREE.MeshBasicMaterial({ color: 0x1e40af, transparent: true, opacity: 0.26, depthWrite: false })
                     : stdMat(s[2], { side: s[0] === "bowl" ? THREE.DoubleSide : THREE.FrontSide });
-                const m = (!outline && rich() && kit.goalPiece(s)) || new THREE.Mesh(makers[s[0]](s[1]), mat);
+                const m = new THREE.Mesh(makers[s[0]](s[1]), mat);
                 m.position.set(s[3][0], s[3][1], s[3][2]);
                 if (s[4]) m.rotation.set(s[4][0], s[4][1], s[4][2]);
                 if (s[5]) m.scale.set(s[5][0], s[5][1], s[5][2]);
@@ -677,17 +677,21 @@
         const site = new THREE.Group();
         site.position.set(x, terrainHeight(x, at.z) + 0.05, at.z);
         site.rotation.y = -0.3;
-        site.add(pieces(goal.base, false));
-        const parts = goal.parts.map(function (p) {
-            const pair = { real: pieces(p.shapes, false), outline: pieces(p.shapes, true) };
-            site.add(pair.real, pair.outline);
-            return pair;
-        });
+        // The detailed build when it is ready, otherwise the simple shapes
+        const build = (rich() && kit.goalBuild && kit.goalBuild(goal)) || {
+            base: pieces(goal.base, false),
+            parts: goal.parts.map(function (p) { return { real: pieces(p.shapes, false), outline: pieces(p.shapes, true) }; })
+        };
+        site.add(build.base);
+        if (build.done) site.add(build.done);
+        build.parts.forEach(function (p) { site.add(p.real, p.outline); });
         site.userData.interactInfo = { isTile: true, title: goal.title, fact: goal.story };
         scene.add(site);
         interactiveWorldProps.push(site);
-        goalSite = { parts: parts };
+        goalSite = { parts: build.parts, done: build.done };
         setGoalParts((typeof window.getGoalPartsFound === "function") ? window.getGoalPartsFound() : 0);
+        // Put everything that moves in its place before the first picture is drawn
+        if (rich()) kit.movers.forEach(function (move) { move(performance.now() * 0.001); });
     }
 
     function setGoalParts(found) {
@@ -696,6 +700,9 @@
             p.real.visible = i < found;
             p.outline.visible = i >= found;
         });
+        const finished = found >= goalSite.parts.length;
+        if (kit) kit.goalDone = finished;
+        if (goalSite.done) goalSite.done.visible = finished;
     }
 
     // A curved wing with separate feather tips
