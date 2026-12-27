@@ -226,7 +226,7 @@
     }
 
     /* ------------------------------------------------------------------------
-       2. GRADE 1–12 & PARENT TOPIC LOCK HELPERS
+       2. GRADE 1–12 HELPERS
        ------------------------------------------------------------------------ */
     function gradeForBand(band) {
         return band === "6-8" ? 2 : (band === "12+" ? 7 : 4);
@@ -251,23 +251,6 @@
         return bandForGrade(getEffectiveGrade(p));
     }
 
-    function isTopicLocked(p) {
-        return Boolean(p && p.topicLock && Array.isArray(p.lockedTopics) && p.lockedTopics.length > 0);
-    }
-
-    function curriculumTopicKey(q) {
-        return (q.subject || "general") + "|" + (q.topic || "");
-    }
-
-    function curriculumTopicLabel(key) {
-        const parts = String(key || "").split("|");
-        const s = parts[0];
-        const t = parts[1] || "";
-        const map = window.SUBJECT_INFO || {};
-        const info = map[s] || map.general || { label: "Trail Puzzles", icon: "🧩" };
-        return t ? (info.label + " · " + t) : (info.icon + " " + info.label);
-    }
-
     function isTrackAllowed(q) {
         const gs = window.gameState || { curriculumTrack: "all" };
         if (gs.curriculumTrack === "catholic") return q.track === "catholic";
@@ -277,32 +260,12 @@
         return true;
     }
 
-    function getLockableTopics(p) {
-        const g = getEffectiveGrade(p);
-        const bank = window.ALL_CURRICULUM || [];
-        const keys = new Map();
-        bank.filter(function (q) {
-            return Math.abs(q.grade - g) <= 1 && isTrackAllowed(q);
-        }).forEach(function (q) {
-            const k = curriculumTopicKey(q);
-            keys.set(k, (keys.get(k) || 0) + 1);
-        });
-        return Array.from(keys.entries()).sort(function (a, b) {
-            return a[0].localeCompare(b[0]);
-        });
-    }
-
     function getCurriculumBank(player) {
         const gs = window.gameState || { players: [], currentTurnIndex: 0 };
         const p = player || gs.players[gs.currentTurnIndex];
         const bank = window.ALL_CURRICULUM || [];
         if (!p) return [];
         const g = getEffectiveGrade(p);
-        if (isTopicLocked(p)) {
-            return bank.filter(function (q) {
-                return Math.abs(q.grade - g) <= 1 && isTrackAllowed(q) && p.lockedTopics.indexOf(curriculumTopicKey(q)) !== -1;
-            });
-        }
         return bank.filter(function (q) {
             return q.grade === g && isTrackAllowed(q);
         });
@@ -727,19 +690,8 @@
             recentTemplates.push(candidate.templateId);
             if (recentTemplates.length > 3) recentTemplates.shift();
         }
-        const mathCards = [
-            { title: "Old-Growth Douglas Fir", icon: "🌲", alt: "Hiker's Stone Cairn" },
-            { title: "Hiker's Stone Cairn", icon: "🗿", alt: "Crystalline Quartz Vein" },
-            { title: "Crystalline Quartz Vein", icon: "💎", alt: "Golden Larch Needles" },
-            { title: "North American Beaver", icon: "🦫", alt: "Forest Humus Topsoil" },
-            { title: "Barometric Air Pressure", icon: "🧭", alt: "Axial Tilt & Seasons" }
-        ];
-        const pickCard = mathCards[stringHash(candidate.sigKey || candidate.id) % mathCards.length];
         return Object.assign({}, candidate, {
             isPilot: true,
-            cardTitle: candidate.cardTitle || pickCard.title,
-            cardIcon: candidate.cardIcon || pickCard.icon,
-            cardAltTitle: candidate.cardAltTitle || pickCard.alt,
             options: fisherYatesShuffle(candidate.options, sessionRandom)
         });
     }
@@ -788,38 +740,6 @@
             });
         }
         return shuffleBags[bagKey];
-    }
-
-    function dealFromTopicLockedBag(player, targetGrade) {
-        const gs = window.gameState || { curriculumTrack: "all" };
-        const track = gs.curriculumTrack || "all";
-        const lockSig = (player.lockedTopics || []).slice().sort().join(",");
-        const bagKey = "lock:" + track + ":g" + targetGrade + ":" + lockSig;
-        const fullLockedPool = getCurriculumBank(player);
-        if (!fullLockedPool.length) return null;
-
-        if (!Array.isArray(shuffleBags[bagKey])) {
-            const unseen = fullLockedPool.filter(function (q) { return !hasSeenQuestionKey("pilot:" + q.id); });
-            shuffleBags[bagKey] = interleaveWeightedByExactGrade(unseen, targetGrade);
-        } else {
-            shuffleBags[bagKey] = shuffleBags[bagKey].filter(function (q) { return !hasSeenQuestionKey("pilot:" + q.id); });
-        }
-
-        if (shuffleBags[bagKey].length === 0) {
-            releaseOldestSeen(fullLockedPool.map(function (q) { return "pilot:" + q.id; }));
-            reseedSessionShuffle();
-            shuffleBags[bagKey] = interleaveWeightedByExactGrade(fullLockedPool.filter(function (q) {
-                return !hasSeenQuestionKey("pilot:" + q.id);
-            }), targetGrade);
-        }
-
-        const pick = shuffleBags[bagKey].shift();
-        if (!pick) return null;
-        recordSeenQuestionKey("pilot:" + pick.id);
-        return Object.assign({}, pick, {
-            isPilot: true,
-            options: fisherYatesShuffle(pick.options, sessionRandom)
-        });
     }
 
     function dealFromCurriculumShuffleBags(targetGrade, requestedKind) {
@@ -923,8 +843,6 @@
             ? fisherYatesShuffle(words.filter(function (e) { return e.grades[1] === entry.grades[1] && e.word !== entry.word; }), sessionRandom).slice(0, 3).map(function (e) { return e.word; })
             : buildNearMissScrambleDistractors(entry.word);
         const opts = uniqueOptions(entry.word, distractors);
-        const scrCards = ["Old-Growth Douglas Fir", "Woodland Sword Fern", "Golden Larch Needles", "Hiker's Stone Cairn", "Barometric Air Pressure", "Explorer's Footing"];
-        const cardPick = scrCards[stringHash(entry.word) % scrCards.length];
         return {
             id: "scr-" + entry.word,
             kind: "scramble",
@@ -935,8 +853,6 @@
             options: fisherYatesShuffle(opts, sessionRandom),
             answer: entry.word,
             clue: isShort ? "It starts with " + entry.word[0] + " and has " + entry.word.length + " letters." : "Starts with \"" + entry.word.slice(0, 2) + "...\" and ends with \"..." + entry.word.slice(-2) + "\" (" + entry.word.length + " letters total).",
-            cardTitle: cardPick,
-            cardIcon: "🔤",
             fact: entry.fact
         };
     }
@@ -1034,13 +950,7 @@
         const adaptiveShift = learning ? learning.shiftFor(player, kindReq) : 0;
         const targetGrade = Math.max(1, Math.min(12, getEffectiveGrade(player) + adaptiveShift + tierBoost));
 
-        // 1. Parent Topic Lock always takes strict priority across restarts
-        if (isTopicLocked(player)) {
-            const lockedDeal = dealFromTopicLockedBag(player, targetGrade);
-            if (lockedDeal) return lockedDeal;
-        }
-
-        // 1b. A missed question that is due for its second chance
+        // 1. A missed question that is due for its second chance
         const due = learning && ["scramble", "riddle"].indexOf(kindReq) === -1
             ? learning.takeDueQuestion(player, kindReq, isTrackAllowed) : null;
         if (due) {
@@ -1173,10 +1083,6 @@
     window.getPlayerGrade = getPlayerGrade;
     window.getEffectiveGrade = getEffectiveGrade;
     window.getPlayerBand = getPlayerBand;
-    window.isTopicLocked = isTopicLocked;
-    window.curriculumTopicKey = curriculumTopicKey;
-    window.curriculumTopicLabel = curriculumTopicLabel;
-    window.getLockableTopics = getLockableTopics;
     window.getCurriculumBank = getCurriculumBank;
     window.isPilotEligible = isPilotEligible;
     window.getBalancedQuestionForPlayer = getBalancedQuestionForPlayer;

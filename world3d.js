@@ -1702,7 +1702,7 @@
                 isTile: true,
                 title: "Tile " + (i + 1) + " · " + tile.label,
                 fact: (lm && lm.inspectDesc) ? lm.inspectDesc :
-                    (tile.type === "gem" ? "Quartz Vein: Solve a question to mine +12 Gems (+20 for Prospectors)!" :
+                    (tile.type === "gem" ? "Quartz Vein: Solve a question to mine +8 Gems (+14 for Prospectors)!" :
                     tile.type === "hazard" ? "Loose Gravel: Slides back 2 tiles once unless protected by a Safety Helmet." :
                     tile.type === "fork" ? "Trail Fork: Choose High Ridge Shortcut, Valley Path, or Scenic Side Trail!" :
                     tile.type === "summit" ? "Summit Peak: Find all 3 parts for this realm's goal to open it!" :
@@ -2490,7 +2490,7 @@
             : null;
         el.textContent = "Tile #" + (idx + 1) + " · " + tile.label + ": " +
             ((lm && lm.inspectDesc) ? lm.inspectDesc :
-            (tile.type === "gem" ? "Quartz Vein (+12 Gems)" :
+            (tile.type === "gem" ? "Quartz Vein (+8 Gems)" :
             tile.type === "fork" ? "Trail Fork (Shortcut, Valley, or Scenic Side Trail)" :
             tile.type === "hazard" ? "Loose Gravel (-2 tiles once unless Safety Helmet)" :
             tile.type === "summit" ? "Summit Peak (find all 3 parts first)" :

@@ -2,6 +2,27 @@
 
 Newest first. Put work that is not on the live site yet under a heading called "Unreleased".
 
+## Unreleased
+
+### Changed
+- **A second try:** the first wrong answer opens the clue and gives one more try for half the gems. Wrong answers no longer move the explorer back.
+- The three parts of a realm goal are spread along the trail (any tile, from tile 9, from tile 17) instead of coming from the first three right answers.
+- The first two stones now ask questions. They only gave gems before.
+- Rewards for questions, landmarks, quests, caches and the daily riddle are about a third smaller. Prices are unchanged.
+- A question earns a sticker only when it is about the same thing. Otherwise, every 4th right answer finds one beside the trail.
+- The grade and question source stay fixed during a trip.
+- Each game mode has a short description.
+
+### Added
+- "Save and Exit to Title" in the pause menu.
+
+### Removed
+- **Parent Settings**, with its PIN, topic picker, challenge setting and history reset. Children could reset the PIN and use the topics to avoid questions. The Trail Journal moved to the pause menu.
+- The Race mode button. Race played exactly like VS Friends.
+
+### Fixed
+- The Join Room box no longer starts with a room code in it.
+
 ## 2026-12-27 (birds and beaver)
 
 ### Changed

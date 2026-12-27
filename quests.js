@@ -11,7 +11,7 @@
     const JOURNAL_KEY = "riddle_realm_trail_journal_v1";
     const MODE_KEY = "riddle_realm_answer_mode_v1";
     const USED_KEY = "riddle_realm_quest_prompts_used_v1";
-    const REWARD = 15;
+    const REWARD = 10;
     const MAX_RECORD_SECONDS = 60;
 
     /* Prompts: [id, lowest grade, highest grade, icon, title, task, [checklist], one possible answer] */

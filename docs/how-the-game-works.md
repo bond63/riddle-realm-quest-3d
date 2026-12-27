@@ -35,9 +35,9 @@ There is no server and nothing to install. The browser loads `index.html`, and t
 ## One turn
 1. The player rolls two dice, sees where each one leads, and picks one. When every number leads to the same place, such as beside the summit, the explorer simply walks.
 2. A question opens. It cannot be skipped, and Continue appears only after an answer.
-3. A correct answer earns gems. A wrong answer shows the right one and explains it.
+3. A correct answer earns gems. The first wrong answer opens the clue and gives one more try for half the gems. A second wrong answer shows the right one and explains it. Wrong answers never move the explorer back.
 4. Next comes one of these: a Gem Run ticket (every 3rd correct answer), a Trail Quest (every 4th question), or a Trail Dash (other correct answers).
-5. The next turn begins. The summit opens after 3 correct answers, which find the 3 parts of the realm goal.
+5. The next turn begins. The summit opens once all 3 parts of the realm goal are found.
 
 If a Gem Run ticket and a Trail Quest fall on the same question, the quest waits for the next question.
 
@@ -47,9 +47,9 @@ If a Gem Run ticket and a Trail Quest fall on the same question, the quest waits
 - In a computer simulation, always picking the higher number gave about 5 questions per realm, random picks about 7, and always the lower about 10.
 
 ## Realm goals
-- Each realm has one thing to fix. The first 3 right answers each find a part. A wrong answer never takes a part away.
+- Each realm has one thing to fix. Right answers find its 3 parts. The first can be found anywhere, the second from tile 9 and the third from tile 17 (`PART_FROM` in `game.js`). A wrong answer never takes a part away.
 - The build stands beside the last stone before the summit. Parts not found yet show as faint blue shapes.
-- The parts found are simply the right answers in this realm, so old saved games still work.
+- Games saved before parts were spread out keep the parts they had.
 - In a game with several players, each player finds their own parts. The 3D build shows the parts of the player whose turn it is.
 - There are 11 goals for 11 kinds of realm. After that, realms and goals repeat.
 - To change a story, edit `realm-goals.js`. Keep the goals in the same order as the realms in `game.js`.
@@ -63,15 +63,24 @@ If a Gem Run ticket and a Trail Quest fall on the same question, the quest waits
 - The detailed world needs a web address. Opening `index.html` straight from a folder shows the simple shapes.
 
 ## Trail Quests
-- Every quest earns 15 gems. Quests do **not** count toward the 3 correct answers for a summit, because the game cannot mark open answers.
+- Every quest earns 10 gems. Quests do **not** find parts for the summit, because the game cannot mark open answers.
 - Written and spoken answers use a checklist and an example, so children check their own work.
 - The game suggests typing when it finds a mouse or trackpad, and speaking otherwise or for Grades 1–2. The player can always switch, and the game remembers their choice.
 
 ## Adaptive difficulty
 - Each child has a level for each subject. A right answer adds 1 point and a wrong one takes away 3. At +5 the questions move up a grade, and at -5 they move down.
-- The most it can move is two grades either way. A right answer that used the Spyglass does not add points.
+- The most it can move is two grades either way. A right answer that used the Spyglass does not add points. Only the first try counts.
 - In a computer simulation, an average child stayed near 75% correct. This has not been measured with real children.
-- The game never tells a child that a question comes from a lower grade. Parents can see it in the parent panel.
+- The game never tells a child that a question comes from a lower grade.
+- There is no parent lock. A lock kept in the browser is easy for children to get around. The grade and question source are chosen before a trip and stay fixed until a new one starts.
+
+## Stickers
+- A question earns a Field Guide sticker only when its own words match the sticker (`STICKER_WORDS` in `game.js`). Math questions never match.
+- Few questions match, so every 4th right answer without a sticker finds one "beside the trail". Some landmarks, runs and hidden caches also give stickers.
+
+## Game modes
+- **VS Friends** and **Class** follow the same rules. The first player at the summit takes everyone to the next realm.
+- **Team Co-op** shares gems and gives each player a helper job.
 - Children are matched by name in the same browser. Changing the grade resets the levels.
 
 ## Second chances

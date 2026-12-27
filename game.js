@@ -18,14 +18,13 @@
     const SAVE_STORAGE_KEY = "riddle_realm_quest_save_v2";
     const BASE_CAMP_STORAGE_KEY = "riddle_realm_base_camp_v1";
     const PASS_STORAGE_KEY = "riddle_realm_explorer_pass_v1";
-    const PARENT_PIN_KEY = "riddle_realm_parent_pin";
     const QUICK_GRADE_KEY = "riddle_realm_quick_grade_v1";
     const QUESTIONS_PER_QUEST = 4;
     const QUESTION_SOURCE_KEY = "riddle_realm_question_source_v1";
     const DEVICE_LINK_PREF_KEY = "riddle_realm_last_device_link_v1";
     const COLLECTION_STORAGE_KEY = "riddle_realm_collection_v1";
 
-    let COMMERCIAL_GATE_ENABLED = false;
+    const COMMERCIAL_GATE_ENABLED = false;
     window.BOARD_TILES = BOARD_TILES;
     window.TOTAL_LEVELS = TOTAL_LEVELS;
 
@@ -50,6 +49,25 @@
         { set: "Weather & Sky", icon: "🧭", title: "Barometric Air Pressure", fact: "A falling barometer reading shows dropping air pressure and warns that clouds or rain are approaching." },
         { set: "Weather & Sky", icon: "🥾", title: "Explorer's Footing", fact: "Careful observation, honest effort, and stewardship turn every wilderness hike into lasting wisdom." }
     ];
+
+    // A question earns a sticker only when its own words match the sticker
+    const STICKER_WORDS = {
+        "White-Tailed Deer": /\b(deer|fawns?|antlers?)\b/i,
+        "Red-Tailed Valley Hawk": /\b(hawks?|eagles?|falcons?|raptors?|birds? of prey)\b/i,
+        "Arctic Polar Bear": /\b(polar bears?|sea ice)\b/i,
+        "North American Beaver": /\b(beavers?|wetlands?)\b/i,
+        "Old-Growth Douglas Fir": /\b(firs?|pines?|spruces?|conifers?|coniferous|evergreens?)\b/i,
+        "Woodland Sword Fern": /\b(ferns?|spores?)\b/i,
+        "Mycorrhizal Forest Network": /\b(fungi|fungus|fungal|mushrooms?|mycorrhizal)\b/i,
+        "Golden Larch Needles": /\b(larch(es)?|tamaracks?|autumn leaves)\b/i,
+        "Limestone Gorge Cliffs": /\b(limestone|sedimentary|gorges?|canyons?|erosion|erodes?)\b/i,
+        "Hiker's Stone Cairn": /\b(cairns?|treeline|tree line|inuksuk|inukshuk)\b/i,
+        "Forest Humus Topsoil": /\b(soils?|topsoil|humus|compost|decomposers?)\b/i,
+        "Crystalline Quartz Vein": /\b(quartz|crystals?|minerals?|canadian shield|granite|igneous)\b/i,
+        "Axial Tilt & Seasons": /\b(earth's axis|solstice|equinox|earth's tilt|orbits?)\b/i,
+        "Maritime Heat Capacity": /\b(oceans?|tides?|maritimes?|great lakes|lake superior)\b/i,
+        "Barometric Air Pressure": /\b(barometers?|air pressure|weather forecast|storm clouds?)\b/i
+    };
 
     const PAWN_COLORS = [
         { id: "emerald", name: "Emerald", hex: "#10b981", num: 0x10b981 },
@@ -76,8 +94,8 @@
     window.AVATARS = AVATARS;
 
     const SPECIALTIES = [
-        { id: "scholar", icon: "📚", name: "Nature Scholar", desc: "Starts with 10 gems · +5 bonus gems on every solved puzzle." },
-        { id: "prospector", icon: "⛏️", name: "Gem Prospector", desc: "Starts with 25 gems · +20 gems (instead of 12) on Quartz Veins." },
+        { id: "scholar", icon: "📚", name: "Nature Scholar", desc: "Starts with 10 gems · +3 bonus gems on every solved puzzle." },
+        { id: "prospector", icon: "⛏️", name: "Gem Prospector", desc: "Starts with 25 gems · +14 gems (instead of 8) on Quartz Veins." },
         { id: "climber", icon: "🧗", name: "Trail Climber", desc: "Starts with 10 gems, 1 free Safety Helmet & 1 free Spyglass." },
         { id: "navigator", icon: "🔭", name: "Starlight Navigator", desc: "Starts with 10 gems & 2 free 50/50 Spyglasses." },
         { id: "tinkerer", icon: "⚙️", name: "Field Engineer", desc: "Starts with 10 gems · +1 bonus step added to every dice roll." },
@@ -169,9 +187,9 @@
             biomes: ["valley", "coast", "gorge"],
             kind: "story",
             rewardType: "gems",
-            bonusGems: 16,
+            bonusGems: 11,
             propType: "waterfall",
-            inspectDesc: "Read the falls sign & solve a Trail Story to cross the misty bridge (+16 Gems)"
+            inspectDesc: "Read the falls sign & solve a Trail Story to cross the misty bridge (+11 Gems)"
         },
         {
             id: "rope_bridge",
@@ -183,9 +201,9 @@
             biomes: ["gorge", "valley", "coast"],
             kind: "math",
             rewardType: "shortcut_choice",
-            bonusGems: 14,
+            bonusGems: 9,
             propType: "rope_bridge",
-            inspectDesc: "Solve a Math plank check to choose +2 bonus stones across the bridge or +8 extra Gems!"
+            inspectDesc: "Solve a Math plank check to choose +2 bonus stones across the bridge or +5 extra Gems!"
         },
         {
             id: "lookout_tower",
@@ -197,7 +215,7 @@
             biomes: ["valley", "gorge", "coast"],
             kind: "history",
             rewardType: "peek_tiles",
-            bonusGems: 14,
+            bonusGems: 9,
             propType: "lookout_tower",
             inspectDesc: "Climb & read the landscape (Atlas) to peek at upcoming stones + earn a free Spyglass!"
         },
@@ -211,9 +229,9 @@
             biomes: ["valley", "coast", "gorge"],
             kind: "weather",
             rewardType: "card_chance",
-            bonusGems: 14,
+            bonusGems: 9,
             propType: "animal_tracks",
-            inspectDesc: "Identify wildlife clues (Ecology) for +14 Gems & a guaranteed Field Guide sticker!"
+            inspectDesc: "Identify wildlife clues (Ecology) for +9 Gems & a guaranteed Field Guide sticker!"
         },
         {
             id: "berry_patch",
@@ -225,9 +243,9 @@
             biomes: ["valley", "coast"],
             kind: "scramble",
             rewardType: "gems",
-            bonusGems: 16,
+            bonusGems: 11,
             propType: "berry_patch",
-            inspectDesc: "Unscramble nature vocabulary at the berry bushes to gather +16 Gems!"
+            inspectDesc: "Unscramble nature vocabulary at the berry bushes to gather +11 Gems!"
         },
         {
             id: "stream_stones",
@@ -239,9 +257,9 @@
             biomes: ["valley", "coast", "gorge"],
             kind: "math",
             rewardType: "gems",
-            bonusGems: 16,
+            bonusGems: 11,
             propType: "stream_stones",
-            inspectDesc: "Hop the number pattern across the creek (Math sequence) for +16 Gems!"
+            inspectDesc: "Hop the number pattern across the creek (Math sequence) for +11 Gems!"
         },
         {
             id: "crystal_cave",
@@ -253,7 +271,7 @@
             biomes: ["gorge", "valley"],
             kind: "weather",
             rewardType: "gem_bonus",
-            bonusGems: 20,
+            bonusGems: 13,
             propType: "crystal_cave",
             inspectDesc: "Explore bright sunlit mineral crystals (Science) for a +20 Gem bonus!"
         },
@@ -267,9 +285,9 @@
             biomes: ["valley", "coast"],
             kind: "weather",
             rewardType: "spotting_bonus",
-            bonusGems: 14,
+            bonusGems: 9,
             propType: "wildflower_meadow",
-            inspectDesc: "Watch pollinators at work (Ecology) for +14 Gems & a +6 💎 spotting bonus!"
+            inspectDesc: "Watch pollinators at work (Ecology) for +9 Gems & a +4 💎 spotting bonus!"
         },
         {
             id: "marsh_boardwalk",
@@ -281,9 +299,9 @@
             biomes: ["valley", "coast"],
             kind: "story",
             rewardType: "gems",
-            bonusGems: 16,
+            bonusGems: 11,
             propType: "marsh_boardwalk",
-            inspectDesc: "Read wetland tales along the cedar boardwalk (Trail Story) for +16 Gems!"
+            inspectDesc: "Read wetland tales along the cedar boardwalk (Trail Story) for +11 Gems!"
         },
         {
             id: "beaver_dam",
@@ -295,9 +313,9 @@
             biomes: ["valley", "coast"],
             kind: "math",
             rewardType: "card_chance",
-            bonusGems: 16,
+            bonusGems: 11,
             propType: "beaver_dam",
-            inspectDesc: "Count logs & branches with nature's engineers (Eco + Math) for +16 Gems & a Field Guide sticker!"
+            inspectDesc: "Count logs & branches with nature's engineers (Eco + Math) for +11 Gems & a Field Guide sticker!"
         },
         {
             id: "eagle_nest",
@@ -309,9 +327,9 @@
             biomes: ["valley", "gorge", "coast"],
             kind: "weather",
             rewardType: "spotting_bonus",
-            bonusGems: 14,
+            bonusGems: 9,
             propType: "eagle_nest",
-            inspectDesc: "Spot and identify soaring valley birds (Ecology) for +14 Gems & a +6 💎 bird-spotting bonus!"
+            inspectDesc: "Spot and identify soaring valley birds (Ecology) for +9 Gems & a +4 💎 bird-spotting bonus!"
         },
         {
             id: "fossil_bed",
@@ -323,9 +341,9 @@
             biomes: ["gorge", "coast"],
             kind: "history",
             rewardType: "card_chance",
-            bonusGems: 16,
+            bonusGems: 11,
             propType: "fossil_bed",
-            inspectDesc: "Brush away ancient sand to identify stone fossils (Science & History) for +16 Gems & a Field Guide sticker!"
+            inspectDesc: "Brush away ancient sand to identify stone fossils (Science & History) for +11 Gems & a Field Guide sticker!"
         },
         {
             id: "old_mill",
@@ -337,9 +355,9 @@
             biomes: ["valley", "coast"],
             kind: "math",
             rewardType: "gems",
-            bonusGems: 16,
+            bonusGems: 11,
             propType: "old_mill",
-            inspectDesc: "Calculate grain sacks and waterwheel gears (Math + History) for +16 Gems!"
+            inspectDesc: "Calculate grain sacks and waterwheel gears (Math + History) for +11 Gems!"
         },
         {
             id: "lighthouse_point",
@@ -351,7 +369,7 @@
             biomes: ["coast"],
             kind: "history",
             rewardType: "peek_tiles",
-            bonusGems: 16,
+            bonusGems: 11,
             propType: "lighthouse_point",
             inspectDesc: "Read coastal navigation signals (Atlas) to peek at upcoming stones + earn a free Spyglass!"
         },
@@ -365,9 +383,9 @@
             biomes: ["coast", "gorge"],
             kind: "weather",
             rewardType: "gems",
-            bonusGems: 18,
+            bonusGems: 12,
             propType: "glacier_tongue",
-            inspectDesc: "Study glacial ice, meltwater, and states of water (Science) for +18 Gems!"
+            inspectDesc: "Study glacial ice, meltwater, and states of water (Science) for +12 Gems!"
         },
         {
             id: "hot_spring",
@@ -379,9 +397,9 @@
             biomes: ["gorge", "valley", "coast"],
             kind: "weather",
             rewardType: "card_chance",
-            bonusGems: 14,
+            bonusGems: 9,
             propType: "hot_spring",
-            inspectDesc: "Rest by geothermal waters (Science) for +14 Gems & a Field Guide fact card!"
+            inspectDesc: "Rest by geothermal waters (Science) for +9 Gems & a Field Guide fact card!"
         },
         {
             id: "orchard_rows",
@@ -393,9 +411,9 @@
             biomes: ["valley", "coast"],
             kind: "math",
             rewardType: "gems",
-            bonusGems: 16,
+            bonusGems: 11,
             propType: "orchard_rows",
-            inspectDesc: "Count rows × trees apple arrays (Math) for +16 Gems!"
+            inspectDesc: "Count rows × trees apple arrays (Math) for +11 Gems!"
         },
         {
             id: "star_clearing",
@@ -407,9 +425,9 @@
             biomes: ["gorge", "valley", "coast"],
             kind: "scramble",
             rewardType: "gems",
-            bonusGems: 16,
+            bonusGems: 11,
             propType: "star_clearing",
-            inspectDesc: "Unscramble constellation & night-sky terms (Science · Scramble) for +16 Gems!"
+            inspectDesc: "Unscramble constellation & night-sky terms (Science · Scramble) for +11 Gems!"
         },
         {
             id: "treehouse_library",
@@ -421,9 +439,9 @@
             biomes: ["valley", "coast", "gorge"],
             kind: "story",
             rewardType: "gems",
-            bonusGems: 18,
+            bonusGems: 12,
             propType: "treehouse_library",
-            inspectDesc: "Guaranteed Trail Story reading nook in the treetops for +18 Gems!"
+            inspectDesc: "Guaranteed Trail Story reading nook in the treetops for +12 Gems!"
         },
         {
             id: "market_camp",
@@ -435,9 +453,9 @@
             biomes: ["valley", "gorge", "coast"],
             kind: "math",
             rewardType: "gear_discount",
-            bonusGems: 14,
+            bonusGems: 9,
             propType: "market_camp",
-            inspectDesc: "Calculate coins, change & fair trades (Math) for +14 Gems & 5 💎 off Outfitter gear!"
+            inspectDesc: "Calculate coins, change & fair trades (Math) for +9 Gems & 5 💎 off Outfitter gear!"
         }
     ];
 
@@ -585,8 +603,10 @@
     window.getCurrentRealmTheme = getCurrentRealmTheme;
 
     /* ---- Realm goals: each right answer finds a part, and three parts open the summit.
-       Progress is simply the right answers in this realm, so nothing new has to be saved. ---- */
-    const GOAL_BONUS_GEMS = 15;
+       The parts are spread along the trail. PART_FROM is the first stone where each can be found.
+       A child who is past that stone finds the next part with any right answer. ---- */
+    const GOAL_BONUS_GEMS = 10;
+    const PART_FROM = [0, 8, 16];
 
     function getCurrentRealmGoal() {
         const goals = window.REALM_GOALS;
@@ -596,7 +616,8 @@
 
     function partsFound(player) {
         const p = player || gameState.players[gameState.currentTurnIndex];
-        return Math.min(3, (p && p.realmCorrectCount) || 0);
+        if (p && Number.isInteger(p.goalParts)) return p.goalParts;
+        return Math.min(3, (p && p.realmCorrectCount) || 0); // saves from before parts were counted
     }
     window.getCurrentRealmGoal = getCurrentRealmGoal;
     window.getGoalPartsFound = function () { return partsFound(); };
@@ -625,7 +646,7 @@
         }).join("");
         document.getElementById("goal-how").textContent = found >= 3
             ? "The summit is open. Keep hiking!"
-            : "Each right answer finds one part. Find all 3 to open the summit.";
+            : "Right answers find the parts. They are spread along the trail. Find all 3 to open the summit.";
         document.getElementById("goal-go-btn").textContent = found ? "Keep hiking →" : "Let's go! →";
         modal.classList.remove("hidden");
         const pic = document.getElementById("goal-canvas");
@@ -672,7 +693,6 @@
             const payload = {
                 ageBand: gameState.ageBand,
                 curriculumTrack: gameState.curriculumTrack,
-                commercialGateEnabled: COMMERCIAL_GATE_ENABLED,
                 mode: gameState.mode,
                 baseMode: gameState.baseMode || gameState.mode,
                 multiStyle: gameState.multiStyle,
@@ -787,11 +807,6 @@
         return Math.max(1, Math.min(12, getPlayerGradeSafe(player) + ((player && player.challenge) || 0)));
     }
 
-    function isTopicLockedSafe(player) {
-        if (typeof window.isTopicLocked === "function") return window.isTopicLocked(player);
-        return Boolean(player && player.topicLock && Array.isArray(player.lockedTopics) && player.lockedTopics.length > 0);
-    }
-
     function showToast(htmlMsg) {
         const el = document.getElementById("world-event-toast");
         if (el) el.innerHTML = htmlMsg;
@@ -845,27 +860,32 @@
     }
 
     function awardFieldGuideCardForQuestion(qObj) {
-        if (!qObj) return null;
+        if (!qObj || qObj.kind === "math") return null; // "axis" in math is not about seasons
         if (!Array.isArray(gameState.discoveryCards)) gameState.discoveryCards = [];
         const discovered = new Set(gameState.discoveryCards.map(function (c) { return c.title; }));
-        const candidates = [];
-        if (qObj.cardTitle) candidates.push(qObj.cardTitle);
-        if (qObj.cardAltTitle && candidates.indexOf(qObj.cardAltTitle) === -1) {
-            candidates.push(qObj.cardAltTitle);
-        }
-        for (let i = 0; i < candidates.length; i++) {
-            const title = candidates[i];
-            if (!discovered.has(title)) {
-                const catalogMatch = FIELD_GUIDE_CATALOG.find(function (item) { return item.title === title; });
-                if (catalogMatch) {
-                    const entry = Object.assign({}, catalogMatch);
-                    gameState.discoveryCards.push(entry);
-                    checkAndSyncCollectionRewards(gameState.players[gameState.currentTurnIndex], { deferCertificate: true });
-                    return entry;
-                }
-            }
-        }
-        return null;
+        const text = [qObj.passage, qObj.q, qObj.answer].join(" ");
+        const card = FIELD_GUIDE_CATALOG.find(function (c) {
+            return !discovered.has(c.title) && STICKER_WORDS[c.title] && STICKER_WORDS[c.title].test(text);
+        });
+        return card ? addStickerToGuide(card) : null;
+    }
+
+    function addStickerToGuide(card) {
+        const entry = Object.assign({}, card);
+        gameState.discoveryCards.push(entry);
+        checkAndSyncCollectionRewards(gameState.players[gameState.currentTurnIndex], { deferCertificate: true });
+        return entry;
+    }
+
+    // Questions that match no sticker still lead to one: every 4th right answer without a sticker
+    function spotTrailSticker(player) {
+        player.sinceSticker = (player.sinceSticker || 0) + 1;
+        if (player.sinceSticker < 4) return null;
+        const discovered = new Set((gameState.discoveryCards || []).map(function (c) { return c.title; }));
+        const missing = FIELD_GUIDE_CATALOG.filter(function (c) { return !discovered.has(c.title); });
+        if (!missing.length) return null;
+        player.sinceSticker = 0;
+        return addStickerToGuide(missing[Math.floor(Math.random() * missing.length)]);
     }
 
     function grantUnlockedRewardToPlayers(slot, id, autoEquipPlayer) {
@@ -1104,7 +1124,7 @@
                 gameState.hiddenItemsFound.push(lvl);
                 if (typeof window.hideCurrentRealmRelic === "function") window.hideCurrentRealmRelic();
                 safeCallSfx("correct");
-                addGemsToActivePool(activePlayer, 12);
+                addGemsToActivePool(activePlayer, 8);
 
                 const discovered = new Set((gameState.discoveryCards || []).map(function (c) { return c.title; }));
                 const missingCards = FIELD_GUIDE_CATALOG.filter(function (c) { return !discovered.has(c.title); });
@@ -1118,13 +1138,13 @@
                     }
                     checkAndSyncCollectionRewards(activePlayer, { deferCertificate: false });
                 } else {
-                    addGemsToActivePool(activePlayer, 8);
-                    stickerNote = " + 8 Bonus 💎!";
+                    addGemsToActivePool(activePlayer, 5);
+                    stickerNote = " + 5 Bonus 💎!";
                     if (hitPoint && typeof window.floatTextAtWorld === "function") {
-                        window.floatTextAtWorld("🔎 +20 💎 Cache!", hitPoint);
+                        window.floatTextAtWorld("🔎 +13 💎 Cache!", hitPoint);
                     }
                 }
-                showToast("🔎 <strong>Off-Trail Hidden Cache Found!</strong> +12 💎" + stickerNote);
+                showToast("🔎 <strong>Off-Trail Hidden Cache Found!</strong> +8 💎" + stickerNote);
                 updateAllHUD();
                 saveExpeditionToLocal();
             }
@@ -1208,9 +1228,11 @@
     }
 
     function setCurriculumTrack(track) {
+        // The source is fixed for the whole trip, so a choice made mid-trip waits for the next one
+        const tripSource = gameState.curriculumTrack;
         applyQuestionSource(track);
+        if (gameState.started) gameState.curriculumTrack = tripSource;
         try { localStorage.setItem(QUESTION_SOURCE_KEY, track); } catch (e) {}
-        if (gameState.started) saveExpeditionToLocal();
     }
 
     // Question source: "all" (public + Catholic), "public", or "catholic" (Faith & Family Life only)
@@ -1226,10 +1248,8 @@
         setupConfig.curriculumTrack = track;
         gameState.curriculumTrack = track;
         ["all", "public", "catholic"].forEach(function (t) {
-            ["setup-track-", "parent-track-"].forEach(function (prefix) {
-                const el = document.getElementById(prefix + t);
-                if (el) el.classList.toggle("is-selected", t === track);
-            });
+            const el = document.getElementById("setup-track-" + t);
+            if (el) el.classList.toggle("is-selected", t === track);
         });
         const sel = document.getElementById("quick-source-select");
         if (sel) sel.value = track;
@@ -1238,7 +1258,7 @@
     function selectGameMode(mode) {
         setupConfig.mode = mode;
         setupConfig.multiStyle = mode === "team" ? "coop" : "race";
-        ["solo", "vs", "race", "class", "team"].forEach(function (m) {
+        ["solo", "vs", "class", "team"].forEach(function (m) {
             const btn = document.getElementById("mode-btn-" + m);
             if (btn) btn.classList.toggle("is-selected", m === mode);
         });
@@ -1274,7 +1294,12 @@
     }
 
     function setOnlineRole(role) {
-        setupConfig.onlineRole = role === "join" ? "join" : "host";
+        const newRole = role === "join" ? "join" : "host";
+        const codeInp = document.getElementById("room-code-input");
+        // A joiner types a friend's code, so never leave the host's own code in the box
+        if (codeInp && newRole !== setupConfig.onlineRole) codeInp.value = "";
+        if (codeInp) codeInp.placeholder = newRole === "join" ? "Type your friend's code" : "e.g. MAPLE-HAWK-42";
+        setupConfig.onlineRole = newRole;
         const hostBtn = document.getElementById("online-role-host");
         const joinBtn = document.getElementById("online-role-join");
         if (hostBtn) hostBtn.classList.toggle("is-selected", setupConfig.onlineRole === "host");
@@ -1438,13 +1463,12 @@
             streak: 0,
             consecutiveCorrect: 0,
             realmCorrectCount: 0,
+            goalParts: 0,
             challengeTier: 1,
             summitWins: 0,
             grade: draftGrade,
             challenge: draft.challenge || 0,
             sprint: Boolean(draft.sprint),
-            topicLock: false,
-            lockedTopics: [],
             stats: {},
             badges: [],
             bestStreak: 0,
@@ -1704,7 +1728,7 @@
         safeEnsureAudio();
         gameState.started = true;
         gameState.ageBand = saved.ageBand || "9-11";
-        applyQuestionSource(loadQuestionSource() || saved.curriculumTrack || "all");
+        applyQuestionSource(saved.curriculumTrack || loadQuestionSource() || "all");
         gameState.mode = saved.mode || "solo";
         gameState.baseMode = saved.baseMode || gameState.mode;
         gameState.multiStyle = saved.multiStyle || "race";
@@ -1714,6 +1738,11 @@
         gameState.themeIndex = Number.isInteger(saved.themeIndex) ? saved.themeIndex : (gameState.level - 1);
         gameState.realmHistory = Array.isArray(saved.realmHistory) ? saved.realmHistory : [gameState.themeIndex];
         gameState.players = saved.players;
+        // Older saves may hold choices from the Parent Settings screen, which is gone
+        gameState.players.forEach(function (p) {
+            delete p.topicLock; delete p.lockedTopics; delete p.adaptiveOff;
+            p.challenge = 0;
+        });
         gameState.boardTiles = (Array.isArray(saved.boardTiles) && saved.boardTiles.length === BOARD_TILES) ? saved.boardTiles : [];
         gameState.sideTrails = Array.isArray(saved.sideTrails) ? saved.sideTrails : [];
         gameState.solvedTiles = saved.solvedTiles || [];
@@ -1837,10 +1866,10 @@
         const lm = tile.type === "landmark" ? getTrailLandmarkById(tile.landmarkId) : null;
         if (lm) return { icon: lm.icon, name: lm.name, note: "+" + lm.bonusGems + " 💎" };
         if (tile.type === "summit") {
-            const need = 3 - (player.realmCorrectCount || 0);
+            const need = 3 - partsFound(player);
             return { icon: "🏔️", name: "Summit", note: need > 0 ? "🔒 " + need + (need === 1 ? " part to find" : " parts to find") : "Open!" };
         }
-        if (tile.type === "gem") return { icon: "💎", name: "Quartz Vein", note: "+" + (player.specialty === "prospector" ? 20 : 12) + " 💎" };
+        if (tile.type === "gem") return { icon: "💎", name: "Quartz Vein", note: "+" + (player.specialty === "prospector" ? 14 : 8) + " 💎" };
         if (tile.type === "fork") return { icon: "🔀", name: "Trail Fork", note: "Pick a path" };
         if (tile.type === "hazard") {
             const cleared = gameState.triggeredHazards.indexOf(gameState.level + ":" + spot.position) !== -1;
@@ -1990,7 +2019,7 @@
         }
 
         if (tile.type === "summit" || player.position >= BOARD_TILES - 1) {
-            const solved = player.realmCorrectCount || 0;
+            const solved = partsFound(player);
             if (solved < 3) {
                 const needed = 3 - solved;
                 safeCallSfx("wrong");
@@ -2003,18 +2032,6 @@
             }
             safeCallSfx("summit");
             openSummitVictoryModal(player);
-            return;
-        }
-
-        if (gameState.level === 1 && player.position <= 2 && tile.type === "challenge" && !isTopicLockedSafe(player)) {
-            addGemsToActivePool(player, 5);
-            safeCallSfx("correct");
-            setTimeout(function () {
-                if (typeof window.celebrateAtPlayer === "function") window.celebrateAtPlayer(player, "+5 💎");
-            }, 120);
-            showToast("🌿 Trail Warm-Up on Tile " + (player.position + 1) + ": Spotted fresh deer tracks! (+5 💎)");
-            updateAllHUD();
-            advanceTurn();
             return;
         }
 
@@ -2033,7 +2050,7 @@
         }
 
         if (tile.type === "gem") {
-            const bonusGems = player.specialty === "prospector" ? 20 : 12;
+            const bonusGems = player.specialty === "prospector" ? 14 : 8;
             openChallengeModal(player, "history", {
                 rewardType: "quartz",
                 quartzGems: bonusGems,
@@ -2189,19 +2206,19 @@
 
         const isDouble = Boolean(specialContext && specialContext.doubleStakes);
         const qObj = pickQuestionSafe(player, preferredKind, { tierBoost: isDouble });
-        let baseGems = 12 + (qObj.tier || 1);
-        let specBonus = player.specialty === "scholar" ? 5 : 0;
+        let baseGems = 8 + (qObj.tier || 1);
+        let specBonus = player.specialty === "scholar" ? 3 : 0;
         const role = getActiveCoopRole();
         const qmBonus = (role && role.id === "quartermaster") ? 3 : 0;
         if (specialContext && specialContext.rewardType === "quartz") {
-            baseGems = specialContext.quartzGems || 12;
+            baseGems = specialContext.quartzGems || 8;
             specBonus = 0;
         } else if (specialContext && specialContext.rewardType === "landmark") {
-            baseGems = specialContext.bonusGems || 15;
+            baseGems = specialContext.bonusGems || 10;
         } else if (specialContext && specialContext.rewardType === "fork_shortcut") {
-            baseGems = 10;
+            baseGems = 7;
         } else if (specialContext && specialContext.rewardType === "fork_valley") {
-            baseGems = 15;
+            baseGems = 10;
         }
         let totalGems = baseGems + specBonus + qmBonus;
         if (isDouble) totalGems *= 2;
@@ -2376,16 +2393,49 @@
         updateAllHUD();
     }
 
+    // The first wrong answer opens the clue and gives one more try, for half the gems
+    function offerSecondTry(ch, chosenBtn, buttons) {
+        if (!chosenBtn) return false;
+        const left = Array.from(buttons).filter(function (b) { return !b.disabled && b !== chosenBtn; }).length;
+        if (left < 2) return false; // only the answer would be left
+        ch.secondTry = true;
+        if (window.RiddleLearning) window.RiddleLearning.noteAnswer(ch.player, ch.qObj, false, Boolean(ch.usedSpyglass));
+        chosenBtn.disabled = true;
+        chosenBtn.classList.add("is-wrong");
+        ch.rewardInfo.total = Math.ceil(ch.rewardInfo.total / 2);
+        const rewEl = document.getElementById("challenge-reward-badge");
+        if (rewEl) rewEl.textContent = "💎 +" + ch.rewardInfo.total + " Gems";
+        const dsBtn = document.getElementById("double-stakes-btn");
+        if (dsBtn) dsBtn.classList.add("hidden");
+        const show = { "clue-panel": true, "clue-unlocked-view": true, "clue-locked-view": false, "clue-mini-puzzle": false };
+        Object.keys(show).forEach(function (id) {
+            const el = document.getElementById(id);
+            if (el) el.classList.toggle("hidden", !show[id]);
+        });
+        const fb = document.getElementById("challenge-feedback");
+        if (fb) {
+            fb.className = "q-feedback is-wrong";
+            fb.innerHTML = '<div class="font-display text-xl">Not quite. Try once more!</div><div class="text-sm mt-0.5">Read the clue 💡 and look again.</div>';
+        }
+        stopReadAloud();
+        safeCallSfx("wrong");
+        setGuideExpression("encourage");
+        setChallengeScene("try", "Good try! Here is a clue.");
+        const panel = document.getElementById("clue-panel");
+        if (panel && panel.scrollIntoView) panel.scrollIntoView({ block: "nearest" });
+        return true;
+    }
+
     function submitChallengeAnswer(optIdx) {
         if (!gameState.activeChallenge || gameState.activeChallenge.solved) return;
         const ch = gameState.activeChallenge;
         const player = ch.player;
         const qObj = ch.qObj;
-        ch.solved = true;
-
         const chosenText = qObj.options[optIdx];
         const isCorrect = chosenText === qObj.answer;
         const buttons = document.querySelectorAll(".challenge-opt-btn");
+        if (!isCorrect && !ch.secondTry && offerSecondTry(ch, buttons[optIdx], buttons)) return;
+        ch.solved = true;
         buttons.forEach(function (btn, idx) {
             btn.disabled = true;
             if (qObj.options[idx] === qObj.answer) btn.classList.add("is-correct");
@@ -2400,21 +2450,26 @@
         stopReadAloud();
         ch.wasCorrect = isCorrect;
         recordAnswerStats(player, qObj, isCorrect);
-        const levelMove = window.RiddleLearning
+        // Difficulty follows the first try, which a second try has already recorded
+        const levelMove = window.RiddleLearning && !ch.secondTry
             ? window.RiddleLearning.noteAnswer(player, qObj, isCorrect, Boolean(ch.usedSpyglass)) : null;
 
         if (isCorrect) {
             safeCallSfx("correct");
             setGuideExpression("happy");
-            player.streak = (player.streak || 0) + 1;
-            player.bestStreak = Math.max(player.bestStreak || 0, player.streak);
-            player.consecutiveCorrect = (player.consecutiveCorrect || 0) + 1;
-            player.realmCorrectCount = (player.realmCorrectCount || 0) + 1;
-
-            // The first three right answers in a realm each find a part for its goal
+            if (!ch.secondTry) {
+                player.streak = (player.streak || 0) + 1;
+                player.bestStreak = Math.max(player.bestStreak || 0, player.streak);
+                player.consecutiveCorrect = (player.consecutiveCorrect || 0) + 1;
+            }
+            // Right answers find the three parts of the realm goal, spread along the trail
             const goal = getCurrentRealmGoal();
-            const partNo = player.realmCorrectCount;
-            const part = goal && partNo <= 3 ? goal.parts[partNo - 1] : null;
+            const had = partsFound(player);
+            player.realmCorrectCount = (player.realmCorrectCount || 0) + 1;
+            const reached = had < 3 && player.position >= PART_FROM[had];
+            const partNo = had + 1;
+            player.goalParts = reached ? partNo : had;
+            const part = goal && reached ? goal.parts[had] : null;
             const goalDone = Boolean(part && partNo === 3);
             let goalLine = "";
             if (part) {
@@ -2424,6 +2479,8 @@
                         : partNo + " of 3 parts.") + '</div>';
                 ch.spot = { position: BOARD_TILES - 2, sideTrail: null };
                 if (typeof window.setGoalParts === "function") window.setGoalParts(partNo);
+            } else if (goal && had < 3) {
+                goalLine = '<div class="text-sm">' + goal.icon + " The next part is further along, from Tile " + (PART_FROM[had] + 1) + ".</div>";
             }
             setChallengeScene("happy", goalDone ? "You did it! It's finished!"
                 : (part ? "Look what you found!" : OWL_CHEERS[Math.floor(Math.random() * OWL_CHEERS.length)]));
@@ -2467,7 +2524,7 @@
                 const lm = getTrailLandmarkById(sc.landmarkId);
                 if (sc.landmarkReward === "shortcut_choice") {
                     ch.offerRopeBridgeChoice = true;
-                    specialNote = " 🌉 Rope Bridge Plank Check passed! Choose +2 bonus stones across the bridge OR +8 extra Gems below!";
+                    specialNote = " 🌉 Rope Bridge Plank Check passed! Choose +2 bonus stones across the bridge OR +5 extra Gems below!";
                 } else if (sc.landmarkReward === "peek_tiles") {
                     player.spyglasses = (player.spyglasses || 0) + 1;
                     const peekStr = buildUpcomingTilesPeekText(player, 4);
@@ -2489,35 +2546,37 @@
                         ch.guaranteedLandmarkCard = trackCard;
                         checkAndSyncCollectionRewards(player, { deferCertificate: true });
                     } else {
-                        addGemsToActivePool(player, 8);
+                        addGemsToActivePool(player, 5);
                         specialNote = (sc.landmarkId === "fossil_bed")
-                            ? " 🐚 Master Paleontologist Bonus: +8 Extra Gems!"
+                            ? " 🐚 Master Paleontologist Bonus: +5 Extra Gems!"
                             : ((sc.landmarkId === "hot_spring")
-                                ? " ♨️ Geothermal Rest Bonus: +8 Extra Gems!"
-                                : " 🐾 Master Tracker Bonus: +8 Extra Gems!");
+                                ? " ♨️ Geothermal Rest Bonus: +5 Extra Gems!"
+                                : " 🐾 Master Tracker Bonus: +5 Extra Gems!");
                     }
                 } else if (sc.landmarkReward === "gear_discount") {
                     player.marketDiscount = true;
                     specialNote = " 🏕️ Market Camp Coupon earned: 5 💎 off your next Outfitter purchase!";
                 } else if (sc.landmarkReward === "spotting_bonus") {
-                    addGemsToActivePool(player, 6);
-                    ch.earned = (ch.earned || 0) + 6;
+                    addGemsToActivePool(player, 4);
+                    ch.earned = (ch.earned || 0) + 4;
                     specialNote = (sc.landmarkId === "eagle_nest")
-                        ? " 🦅 Bird-Spotting Bonus: +6 Extra Gems!"
-                        : " 🌼 Pollinator Spotting Bonus: +6 Extra Gems!";
+                        ? " 🦅 Bird-Spotting Bonus: +4 Extra Gems!"
+                        : " 🌼 Pollinator Spotting Bonus: +4 Extra Gems!";
                 } else if (sc.landmarkReward === "gem_bonus") {
-                    specialNote = " 💎 Bright Crystal Cave Sparkle Bonus (+20 💎)!";
+                    specialNote = " 💎 Bright Crystal Cave Sparkle Bonus (+13 💎)!";
                 } else if (sc.landmarkId === "treehouse_library") {
-                    specialNote = " 📚 Treehouse Library Trail Story complete (+18 💎)!";
+                    specialNote = " 📚 Treehouse Library Trail Story complete (+12 💎)!";
                 } else if (lm) {
                     specialNote = " " + lm.icon + " " + lm.name + " explored!";
                 }
             }
 
-            const unlockedCard = ch.guaranteedLandmarkCard || awardFieldGuideCardForQuestion(qObj);
+            const matchedCard = ch.guaranteedLandmarkCard || awardFieldGuideCardForQuestion(qObj);
+            if (matchedCard) player.sinceSticker = 0;
+            const unlockedCard = matchedCard || spotTrailSticker(player);
             ch.unlockedCard = unlockedCard;
             const stickerLine = unlockedCard
-                ? ('<div class="text-xs sm:text-sm mt-1.5 font-extrabold text-amber-200 bg-amber-400/15 border border-amber-300/40 rounded-xl px-2.5 py-1">🎒 New Field Guide Sticker: ' + unlockedCard.icon + " " + unlockedCard.title + " (" + unlockedCard.set + ")!</div>")
+                ? ('<div class="text-xs sm:text-sm mt-1.5 font-extrabold text-amber-200 bg-amber-400/15 border border-amber-300/40 rounded-xl px-2.5 py-1">🎒 ' + (matchedCard ? "New Field Guide sticker" : "You spotted a sticker beside the trail") + ': ' + unlockedCard.icon + " " + unlockedCard.title + " (" + unlockedCard.set + ")!</div>")
                 : "";
 
             player.runCorrectProgress = (player.runCorrectProgress || 0) + 1;
@@ -2550,21 +2609,10 @@
             player.consecutiveCorrect = 0;
             player.challengeTier = Math.max(1, (player.challengeTier || 1) - 1);
 
-            let penaltyMsg = "0 gems earned.";
+            let penaltyMsg = "You stay on this stone. On to the next one!";
             const sc = ch.specialContext;
-            if (sc && sc.onSideTrail) {
-                penaltyMsg += " 🌿 Steady footing on the Scenic Side Trail—no slide-back!";
-            } else if (sc && sc.rewardType === "fork_shortcut") {
-                penaltyMsg += " 🌲 Taking the Main Valley Path instead!";
-            } else if (sc && sc.rewardType === "quartz") {
-                penaltyMsg += " 💎 Quartz Vein stays sealed.";
-            } else if (player.helmets > 0) {
-                player.helmets--;
-                penaltyMsg += " ⛑️ Safety Helmet blocked the slide-back!";
-            } else {
-                player.position = Math.max(0, player.position - 2);
-                penaltyMsg += " ⚠️ Slid back 2 trail tiles!";
-            }
+            if (sc && sc.rewardType === "fork_shortcut") penaltyMsg = "🌲 You take the Main Valley Path instead.";
+            else if (sc && sc.rewardType === "quartz") penaltyMsg = "💎 The Quartz Vein stays sealed.";
 
             if (fb) {
                 fb.className = "q-feedback is-wrong";
@@ -2578,7 +2626,7 @@
         const altRewBtn = document.getElementById("challenge-alt-reward-btn");
         if (contBtn) {
             contBtn.classList.remove("hidden");
-            contBtn.textContent = ch.offerRopeBridgeChoice ? "💎 Safe Bank (+8 Extra Gems)"
+            contBtn.textContent = ch.offerRopeBridgeChoice ? "💎 Safe Bank (+5 Extra Gems)"
                 : (canOfferTrailDash(ch) ? "🏃 Trail Dash!" : "Continue Trail →");
         }
         const dashSkipBtn = document.getElementById("challenge-skip-dash-btn");
@@ -2638,9 +2686,9 @@
         const chRef = gameState.activeChallenge;
         if (chRef && chRef.offerRopeBridgeChoice && !chRef.claimedBridgeHop && chRef.player) {
             chRef.offerRopeBridgeChoice = false;
-            addGemsToActivePool(chRef.player, 8);
-            chRef.earned = (chRef.earned || 0) + 8;
-            showToast("💎 Banked +8 extra Rope Bridge Gems!");
+            addGemsToActivePool(chRef.player, 5);
+            chRef.earned = (chRef.earned || 0) + 5;
+            showToast("💎 Banked +5 extra Rope Bridge Gems!");
             updateAllHUD();
             saveExpeditionToLocal();
         }
@@ -2729,7 +2777,7 @@
         if (choice === "shortcut") {
             openChallengeModal(player, null, { rewardType: "fork_shortcut", badgeOverride: "⚡ High Ridge Shortcut (+4 Tiles)" });
         } else {
-            openChallengeModal(player, "weather", { rewardType: "fork_valley", badgeOverride: "🌲 Main Valley Path (+15 Gems)" });
+            openChallengeModal(player, "weather", { rewardType: "fork_valley", badgeOverride: "🌲 Main Valley Path (+10 Gems)" });
         }
     }
 
@@ -2798,6 +2846,7 @@
             p.sideTrail = null;
             p.level = gameState.level;
             p.realmCorrectCount = 0;
+            p.goalParts = 0;
             p.challengeTier = Math.max(1, (p.challengeTier || 1) - 1);
         });
         if (gameState.players.length > 1) {
@@ -3197,7 +3246,7 @@
     }
 
     /* ------------------------------------------------------------------------
-       10. BASE CAMP, PROGRESS/BADGES, PARENT PIN, WORKSHOP & PASS MODALS
+       10. BASE CAMP, PROGRESS/BADGES, WORKSHOP & PASS MODALS
        ------------------------------------------------------------------------ */
     let baseCampState = { solvedDailyDates: [], gardenPlots: [], realWorldSpotted: [] };
     let activeCampTab = "daily";
@@ -3268,11 +3317,11 @@
                 : fallbackQuestion(player, "riddle");
             window._activeDailyQ = dailyQ;
             box.innerHTML = '<div class="gp-section space-y-3">' +
-                '<div class="flex items-center justify-between"><span class="gp-label">📅 Riddle of the Day · ' + today + '</span><span class="gem-wallet">+15 💎</span></div>' +
+                '<div class="flex items-center justify-between"><span class="gp-label">📅 Riddle of the Day · ' + today + '</span><span class="gem-wallet">+10 💎</span></div>' +
                 (dailyQ.passage ? '<p class="text-sm text-amber-100 bg-white/5 p-3 rounded-xl">' + dailyQ.passage + '</p>' : "") +
                 '<p class="font-display font-bold text-white text-base">' + dailyQ.q + '</p>' +
                 (solved
-                    ? '<div class="p-3 rounded-xl bg-emerald-500/20 border border-emerald-400 text-emerald-100 text-xs font-bold">✅ Completed today! (+15 💎). Come back any day—zero streak penalties!</div>'
+                    ? '<div class="p-3 rounded-xl bg-emerald-500/20 border border-emerald-400 text-emerald-100 text-xs font-bold">✅ Completed today! (+10 💎). Come back any day—zero streak penalties!</div>'
                     : '<div class="grid grid-cols-1 gap-2">' + dailyQ.options.map(function (opt, idx) {
                         return '<button type="button" onclick="answerDailyRiddle(' + idx + ')" class="daily-opt-btn gchoice !text-left !px-3.5 font-bold text-sm">' + opt + '</button>';
                     }).join("") + '</div><div id="daily-riddle-feedback" class="hidden text-xs font-bold p-2.5 rounded-xl"></div>') +
@@ -3332,7 +3381,7 @@
             }
             const player = gameState.players[gameState.currentTurnIndex] || gameState.players[0];
             if (player) {
-                addGemsToActivePool(player, 15);
+                addGemsToActivePool(player, 10);
                 player.runCorrectProgress = (player.runCorrectProgress || 0) + 1;
                 if (player.runCorrectProgress >= 3) {
                     player.runCorrectProgress = 0;
@@ -3452,189 +3501,6 @@
         modal.classList.remove("hidden");
     }
 
-    function openParentSettings() {
-        let savedPin = "";
-        try { savedPin = localStorage.getItem(PARENT_PIN_KEY) || ""; } catch (e) {}
-        const hasPin = Boolean(savedPin);
-        const gate = document.getElementById("parent-gate");
-        const panel = document.getElementById("parent-panel");
-        const title = document.getElementById("parent-gate-title");
-        const confirmInp = document.getElementById("parent-pin-confirm");
-        const pinInp = document.getElementById("parent-pin");
-        const msg = document.getElementById("parent-gate-msg");
-        if (gate) gate.classList.remove("hidden");
-        if (panel) panel.classList.add("hidden");
-        if (title) title.textContent = hasPin ? "Grown-ups: enter your 4-digit parent PIN" : "Grown-ups: create a 4-digit parent PIN";
-        if (confirmInp) { confirmInp.classList.toggle("hidden", hasPin); confirmInp.value = ""; }
-        if (pinInp) pinInp.value = "";
-        if (msg) msg.textContent = hasPin ? "" : "Choose any 4 digits to protect Parent Settings on this device.";
-        const modal = document.getElementById("parent-modal");
-        if (modal) modal.classList.remove("hidden");
-    }
-
-    function submitParentPin() {
-        const pinInp = document.getElementById("parent-pin");
-        const confirmInp = document.getElementById("parent-pin-confirm");
-        const msg = document.getElementById("parent-gate-msg");
-        const pin = (pinInp ? pinInp.value : "").trim();
-        if (!/^\d{4}$/.test(pin)) {
-            if (msg) msg.textContent = "Please enter 4 digits (0–9).";
-            return;
-        }
-        let saved = "";
-        try { saved = localStorage.getItem(PARENT_PIN_KEY) || ""; } catch (e) {}
-        if (!saved) {
-            const conf = (confirmInp ? confirmInp.value : "").trim();
-            if (pin !== conf) {
-                if (msg) msg.textContent = "PINs did not match—try again.";
-                return;
-            }
-            try { localStorage.setItem(PARENT_PIN_KEY, pin); } catch (e) {}
-        } else if (pin !== saved) {
-            safeCallSfx("wrong");
-            if (msg) msg.textContent = "Incorrect PIN.";
-            return;
-        }
-        const gate = document.getElementById("parent-gate");
-        const panel = document.getElementById("parent-panel");
-        if (gate) gate.classList.add("hidden");
-        if (panel) panel.classList.remove("hidden");
-        renderParentPanel();
-    }
-
-    function forgetParentPin() {
-        try { localStorage.removeItem(PARENT_PIN_KEY); } catch (e) {}
-        closeModal("parent-modal");
-        showToast("Parent PIN reset.");
-    }
-
-    function learningPanelHtml(p, idx) {
-        if (!window.RiddleLearning) return "";
-        const info = window.RiddleLearning.summary(p);
-        const levels = info.levels.map(function (l) {
-            return l.name + ": Grade " + l.grade + (l.shift > 0 ? " ⬆️" : (l.shift < 0 ? " ⬇️" : ""));
-        }).join(" · ");
-        return '<label class="flex items-center gap-2 text-xs font-bold text-amber-200"><input type="checkbox" ' + (p.adaptiveOff ? "" : "checked") +
-                ' onchange="setParentField(' + idx + ', \'adaptiveOff\', !this.checked)"> 🌱 Match questions to how they are doing</label>' +
-            '<div class="text-xs text-slate-300">' + (p.adaptiveOff ? "Off: questions stay near the grade above." : (levels || "Levels appear after a few answers.")) +
-                (info.waiting ? '<br>🔁 ' + info.waiting + ' missed question' + (info.waiting === 1 ? "" : "s") + ' coming back later' : "") + '</div>';
-    }
-
-    function renderParentPanel() {
-        const cgBtn = document.getElementById("commercial-gate-toggle-btn");
-        if (cgBtn) {
-            cgBtn.textContent = COMMERCIAL_GATE_ENABLED ? "ON (Realm 1 Free)" : "OFF (Unlocked)";
-            cgBtn.classList.toggle("is-selected", COMMERCIAL_GATE_ENABLED);
-        }
-        const qHistLbl = document.getElementById("question-history-count-lbl");
-        const qResetBtn = document.getElementById("reset-q-history-btn");
-        if (qHistLbl) {
-            const seenCnt = (typeof window.getSeenQuestionHistoryCount === "function")
-                ? window.getSeenQuestionHistoryCount()
-                : (gameState.seenQuestionKeys ? gameState.seenQuestionKeys.size : 0);
-            const counts = (typeof window.getUniqueQuestionCounts === "function") ? window.getUniqueQuestionCounts() : null;
-            const poolNote = counts ? (" · Honest Pool: " + counts.totalUniqueWritten + " unique written + math") : "";
-            qHistLbl.textContent = seenCnt + " unique question" + (seenCnt === 1 ? "" : "s") + " remembered across sessions" + poolNote;
-        }
-        if (qResetBtn && !qResetBtn.dataset.confirming) {
-            qResetBtn.textContent = "🔄 Reset History";
-        }
-        const list = document.getElementById("parent-player-list");
-        if (!list) return;
-        list.innerHTML = gameState.players.map(function (p, idx) {
-            const av = AVATARS.find(function (a) { return a.id === p.avatar; }) || AVATARS[0];
-            const curG = getPlayerGradeSafe(p);
-            const topics = (typeof window.getLockableTopics === "function") ? window.getLockableTopics(p) : [];
-            const lockedSet = new Set(p.lockedTopics || []);
-            return '<div class="gp-section space-y-2">' +
-                '<div class="font-display font-bold text-white text-base">' + av.icon + ' ' + p.name + '</div>' +
-                '<div class="grid grid-cols-2 gap-2">' +
-                    '<label class="text-xs font-bold text-slate-300">Grade' +
-                        '<select onchange="setParentField(' + idx + ', \'grade\', Number(this.value))" class="ginput w-full mt-1 font-bold">' +
-                        Array.from({ length: 12 }, function (_, i) { return i + 1; }).map(function (g) {
-                            return '<option value="' + g + '" ' + (curG === g ? "selected" : "") + '>Grade ' + g + '</option>';
-                        }).join("") + '</select>' +
-                    '</label>' +
-                    '<label class="text-xs font-bold text-slate-300">Challenge Boost' +
-                        '<select onchange="setParentField(' + idx + ', \'challenge\', Number(this.value))" class="ginput w-full mt-1 font-bold">' +
-                        [0, 1, 2].map(function (c) {
-                            return '<option value="' + c + '" ' + ((p.challenge || 0) === c ? "selected" : "") + '>' + (c === 0 ? "Exact Grade" : ("+" + c + " Grade")) + '</option>';
-                        }).join("") + '</select>' +
-                    '</label>' +
-                '</div>' +
-                learningPanelHtml(p, idx) +
-                (topics.length > 0
-                    ? '<label class="flex items-center gap-2 text-xs font-bold text-amber-200 pt-1"><input type="checkbox" ' + (p.topicLock ? "checked" : "") + ' onchange="setParentField(' + idx + ', \'topicLock\', this.checked)"> 🔒 Lock to selected term topics</label>' +
-                      (p.topicLock
-                          ? '<div class="grid grid-cols-1 sm:grid-cols-2 gap-1 pt-1">' + topics.map(function (pair) {
-                                const key = pair[0], cnt = pair[1];
-                                const lbl = (typeof window.curriculumTopicLabel === "function") ? window.curriculumTopicLabel(key) : key;
-                                return '<label class="flex items-center gap-2 text-xs bg-white/5 rounded-lg px-2 py-1"><input type="checkbox" ' + (lockedSet.has(key) ? "checked" : "") + ' onchange="toggleLockedTopic(' + idx + ', \'' + key.replace(/'/g, "\\'") + '\', this.checked)"><span class="flex-1 truncate">' + lbl + '</span><span class="text-slate-400">' + cnt + '</span></label>';
-                            }).join("") + '</div>'
-                          : "")
-                    : "") +
-            '</div>';
-        }).join("");
-    }
-
-    function setParentField(idx, field, val) {
-        const p = gameState.players[idx];
-        if (!p) return;
-        p[field] = val;
-        renderParentPanel();
-        updateAllHUD();
-        saveExpeditionToLocal();
-    }
-
-    function toggleLockedTopic(idx, key, on) {
-        const p = gameState.players[idx];
-        if (!p) return;
-        const set = new Set(p.lockedTopics || []);
-        if (on) set.add(key); else set.delete(key);
-        p.lockedTopics = Array.from(set);
-        renderParentPanel();
-        updateAllHUD();
-        saveExpeditionToLocal();
-    }
-
-    function toggleCommercialGateSetting() {
-        COMMERCIAL_GATE_ENABLED = !COMMERCIAL_GATE_ENABLED;
-        renderParentPanel();
-        saveExpeditionToLocal();
-    }
-
-    let resetHistoryConfirmTimer = null;
-    function resetQuestionHistoryFromParent() {
-        const btn = document.getElementById("reset-q-history-btn");
-        if (btn && btn.dataset.confirming !== "1") {
-            btn.dataset.confirming = "1";
-            btn.textContent = "⚠️ Tap again to clear";
-            clearTimeout(resetHistoryConfirmTimer);
-            resetHistoryConfirmTimer = setTimeout(function () {
-                if (btn) {
-                    delete btn.dataset.confirming;
-                    btn.textContent = "🔄 Reset History";
-                }
-            }, 4000);
-            return;
-        }
-        clearTimeout(resetHistoryConfirmTimer);
-        if (btn) {
-            delete btn.dataset.confirming;
-            btn.textContent = "✅ Cleared!";
-        }
-        if (typeof window.resetPersistentQuestionHistory === "function") {
-            window.resetPersistentQuestionHistory();
-            if (window.RiddleLearning) window.RiddleLearning.clearAll();
-        } else if (gameState.seenQuestionKeys) {
-            gameState.seenQuestionKeys.clear();
-        }
-        safeCallSfx("correct");
-        saveExpeditionToLocal();
-        renderParentPanel();
-        showToast("🔄 Question memory cleared! All shuffle bags re-seeded in a brand-new order.");
-    }
-
     function submitExplorerPassCode() {
         const inp = document.getElementById("explorer-pass-input");
         const fb = document.getElementById("explorer-pass-feedback");
@@ -3658,7 +3524,7 @@
         closeModal("explorer-pass-modal");
         gameState.level = 1;
         gameState.isRolling = false;
-        gameState.players.forEach(function (p) { p.position = 0; p.realmCorrectCount = 0; });
+        gameState.players.forEach(function (p) { p.position = 0; p.realmCorrectCount = 0; p.goalParts = 0; });
         generateLevelBoardTiles();
         if (typeof window.rebuildWildernessWorld === "function") window.rebuildWildernessWorld();
         updateAllHUD();
@@ -3865,6 +3731,12 @@
         if (m) m.classList.remove("hidden");
     }
 
+    // Loading the page again gives a clean title screen, with Continue Saved ready
+    function saveAndExit() {
+        saveExpeditionToLocal();
+        window.location.reload();
+    }
+
     function openPauseModal() {
         const list = document.getElementById("pause-grade-list");
         if (list) {
@@ -4002,6 +3874,7 @@
     }
 
     function bootEngineSafely() {
+        try { localStorage.removeItem("riddle_realm_parent_pin"); } catch (e) {} // no longer used
         loadBaseCampState();
         setupQuickGradeSelect();
         applyQuestionSource(loadQuestionSource() || "all");
@@ -4035,7 +3908,6 @@
 
         const saved = loadSavedExpeditionData();
         if (saved && Array.isArray(saved.players) && saved.players.length > 0) {
-            if (typeof saved.commercialGateEnabled === "boolean") COMMERCIAL_GATE_ENABLED = saved.commercialGateEnabled;
             const contBtn = document.getElementById("continue-saved-btn");
             const lbl = document.getElementById("saved-summary-label");
             const rejoinBtn = document.getElementById("rejoin-saved-btn");
@@ -4101,19 +3973,13 @@
     window.waterGardenPlot = waterGardenPlot;
     window.confirmRealWorldSpotting = confirmRealWorldSpotting;
     window.openProgressModal = openProgressModal;
-    window.openParentSettings = openParentSettings;
-    window.submitParentPin = submitParentPin;
-    window.forgetParentPin = forgetParentPin;
-    window.setParentField = setParentField;
-    window.toggleLockedTopic = toggleLockedTopic;
-    window.toggleCommercialGateSetting = toggleCommercialGateSetting;
-    window.resetQuestionHistoryFromParent = resetQuestionHistoryFromParent;
     window.openGemUpgradesModal = openGemUpgradesModal;
     window.purchaseGemUpgrade = purchaseGemUpgrade;
     window.showRestartConfirmBox = showRestartConfirmBox;
     window.hideRestartConfirmBox = hideRestartConfirmBox;
     window.confirmRestartFromPause = confirmRestartFromPause;
     window.openPauseModal = openPauseModal;
+    window.saveAndExit = saveAndExit;
     window.openTrailMenu = openTrailMenu;
     window.chooseRoll = chooseRoll;
     window.openRealmGoal = openRealmGoal;

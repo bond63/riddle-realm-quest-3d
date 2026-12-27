@@ -46,7 +46,7 @@
     }
 
     function shiftFor(player, kind) {
-        if (!player || player.adaptiveOff || !KINDS[kind]) return 0;
+        if (!player || !KINDS[kind]) return 0;
         const level = record(player).levels[kind];
         return level ? level.shift : 0;
     }
@@ -57,7 +57,7 @@
         const kid = record(player);
         let moved = null;
 
-        if (!player.adaptiveOff && !q.isReview) {
+        if (!q.isReview) {
             const level = kid.levels[q.kind] = kid.levels[q.kind] || { shift: 0, score: 0 };
             // A right answer with the Spyglass is good, but does not prove it was easy.
             if (!isCorrect) level.score += WRONG;

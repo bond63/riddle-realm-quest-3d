@@ -804,8 +804,8 @@
                 <div id="howto-panel" class="hidden px-3.5 pb-3 pt-1 text-xs text-slate-200 space-y-1 border-t border-slate-700">
                     <p>• <strong>Trail Stones &amp; 20 Landmarks:</strong> Solve Ontario reading, math, science, atlas, and faith puzzles for gems &amp; Field Guide stickers.</p>
                     <p>• <strong>🎟️ Gem Run Tickets:</strong> Every 3 correct answers earns 1 bankable Trail Run ticket!</p>
-                    <p>• <strong>🔀 Trail Forks:</strong> Take the High Ridge Shortcut (+4 tiles), Main Valley (+15 💎), or a 2–3 stone Scenic Side Trail!</p>
-                    <p>• <strong>🏔️ Summit Peak:</strong> Every realm has something to fix. Each right answer finds a part. Find all 3 to open the summit.</p>
+                    <p>• <strong>🔀 Trail Forks:</strong> Take the High Ridge Shortcut (+4 tiles), Main Valley (+10 💎), or a 2–3 stone Scenic Side Trail!</p>
+                    <p>• <strong>🏔️ Summit Peak:</strong> Every realm has something to fix. Right answers find its 3 parts, spread along the trail. Find them all to open the summit.</p>
                 </div>
             </div>
 
@@ -849,21 +849,18 @@
 
                 <div>
                     <div class="gp-label mb-1.5">3. Expedition Mode</div>
-                    <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         <button type="button" id="mode-btn-solo" onclick="selectGameMode('solo')" class="gchoice is-selected text-left">
-                            <div class="text-lg">🧭</div><div class="font-display font-bold text-xs">Solo</div>
+                            <div class="font-display font-bold text-sm">🧭 Solo</div><div class="text-xs text-slate-300">One explorer, at your own pace.</div>
                         </button>
                         <button type="button" id="mode-btn-vs" onclick="selectGameMode('vs')" class="gchoice text-left">
-                            <div class="text-lg">⚔️</div><div class="font-display font-bold text-xs">VS Friends</div>
-                        </button>
-                        <button type="button" id="mode-btn-race" onclick="selectGameMode('race')" class="gchoice text-left">
-                            <div class="text-lg">🏁</div><div class="font-display font-bold text-xs">Race</div>
+                            <div class="font-display font-bold text-sm">⚔️ VS Friends</div><div class="text-xs text-slate-300">2–4 players take turns. The first to the summit leads everyone to the next realm.</div>
                         </button>
                         <button type="button" id="mode-btn-class" onclick="selectGameMode('class')" class="gchoice text-left">
-                            <div class="text-lg">🏫</div><div class="font-display font-bold text-xs">Class</div>
+                            <div class="font-display font-bold text-sm">🏫 Class</div><div class="text-xs text-slate-300">2–4 teams, with the same rules as VS Friends.</div>
                         </button>
-                        <button type="button" id="mode-btn-team" onclick="selectGameMode('team')" class="gchoice text-left col-span-2 sm:col-span-1">
-                            <div class="text-lg">🤝</div><div class="font-display font-bold text-xs">Team Co-op</div>
+                        <button type="button" id="mode-btn-team" onclick="selectGameMode('team')" class="gchoice text-left">
+                            <div class="font-display font-bold text-sm">🤝 Team Co-op</div><div class="text-xs text-slate-300">Play together. Share gems, and each player has a helper job.</div>
                         </button>
                     </div>
                 </div>
@@ -1051,8 +1048,8 @@
                     <p class="text-xs text-slate-300 mt-1">Solve a trail puzzle to leap +4 stones ahead!</p>
                 </button>
                 <button type="button" onclick="chooseTrailFork('valley')" class="gchoice w-full text-left p-3.5">
-                    <div class="flex items-center justify-between"><span class="font-display font-bold text-emerald-300">🌲 Main Valley Path (+15 💎)</span><span class="own-pill">Ecology Check</span></div>
-                    <p class="text-xs text-slate-300 mt-1">Hike along the river and solve an ecology puzzle for +15 Gems.</p>
+                    <div class="flex items-center justify-between"><span class="font-display font-bold text-emerald-300">🌲 Main Valley Path (+10 💎)</span><span class="own-pill">Ecology Check</span></div>
+                    <p class="text-xs text-slate-300 mt-1">Hike along the river and solve an ecology puzzle for +10 Gems.</p>
                 </button>
                 <button id="fork-sidetrail-btn" type="button" onclick="chooseTrailFork('sidetrail')" class="hidden gchoice !border-purple-400/60 w-full text-left p-3.5">
                     <div class="flex items-center justify-between"><span class="font-display font-bold text-purple-200"><span id="fork-sidetrail-icons">🌿</span> Scenic Side Trail</span><span id="fork-sidetrail-tag" class="own-pill !bg-purple-500/25 !text-purple-200">🌿 2-Stone Detour</span></div>
@@ -1190,7 +1187,7 @@
                 <button type="button" onclick="closeModal('outfitter-modal')" class="gchip">✕ Close</button>
             </div>
             <div class="space-y-2.5">
-                <div class="shop-row"><div class="shop-icon">⛑️</div><div class="flex-1"><div class="font-display font-bold text-white text-sm">Safety Helmet <span class="own-pill">Owned: <span id="owned-helmet-cnt">0</span></span></div><div class="text-xs text-slate-300">Blocks 1 slide-back on gravel or wrong answers.</div></div><button type="button" onclick="buyGear('helmet', 15)" class="gbtn gbtn-gold !py-2 !px-3 text-xs"><span id="cost-helmet-lbl">15</span> 💎</button></div>
+                <div class="shop-row"><div class="shop-icon">⛑️</div><div class="flex-1"><div class="font-display font-bold text-white text-sm">Safety Helmet <span class="own-pill">Owned: <span id="owned-helmet-cnt">0</span></span></div><div class="text-xs text-slate-300">Blocks 1 slide-back on Loose Gravel.</div></div><button type="button" onclick="buyGear('helmet', 15)" class="gbtn gbtn-gold !py-2 !px-3 text-xs"><span id="cost-helmet-lbl">15</span> 💎</button></div>
                 <div class="shop-row"><div class="shop-icon">🔭</div><div class="flex-1"><div class="font-display font-bold text-white text-sm">50/50 Spyglass <span class="own-pill">Owned: <span id="owned-spyglass-cnt">0</span></span></div><div class="text-xs text-slate-300">Removes 2 wrong choices on a tough puzzle.</div></div><button type="button" onclick="buyGear('spyglass', 10)" class="gbtn gbtn-gold !py-2 !px-3 text-xs"><span id="cost-spyglass-lbl">10</span> 💎</button></div>
                 <div class="shop-row"><div class="shop-icon">🥾</div><div class="flex-1"><div class="font-display font-bold text-white text-sm">Trail Stride Boost <span class="own-pill">Owned: <span id="owned-stride-cnt">0</span></span></div><div class="text-xs text-slate-300">Adds +2 bonus steps on your next dice roll.</div></div><button type="button" onclick="buyGear('stride', 15)" class="gbtn gbtn-gold !py-2 !px-3 text-xs"><span id="cost-stride-lbl">15</span> 💎</button></div>
             </div>
@@ -1273,8 +1270,9 @@
                 </div>
             </div>
             <div class="space-y-2">
-                <button type="button" onclick="closeModal('pause-modal'); openParentSettings();" class="gbtn gbtn-slate w-full text-sm">👪 Parent Settings (Grade &amp; Topic Lock)</button>
                 <button type="button" onclick="closeModal('pause-modal')" class="gbtn gbtn-green w-full">▶️ Resume Trail</button>
+                <button type="button" onclick="saveAndExit()" class="gbtn gbtn-gold w-full text-sm">💾 Save and Exit to Title</button>
+                <button type="button" id="open-journal-btn" onclick="closeModal('pause-modal'); openTrailJournal()" class="gbtn gbtn-slate w-full text-sm">📓 Trail Journal</button>
                 <button type="button" id="restart-prompt-btn" onclick="showRestartConfirmBox()" class="gbtn gbtn-slate !border-rose-400/50 text-rose-200 w-full text-xs">🔄 Start New Expedition</button>
                 <div id="restart-confirm-box" class="hidden gp-section !border-rose-400 space-y-2 text-center">
                     <p class="text-xs font-bold text-rose-200">Start a fresh expedition from Realm 1? (Your Field Guide &amp; Question History stay safe!)</p>
@@ -1282,57 +1280,6 @@
                         <button type="button" onclick="hideRestartConfirmBox()" class="gbtn gbtn-slate flex-1 !py-1.5 text-xs">Cancel</button>
                         <button type="button" onclick="confirmRestartFromPause()" class="gbtn gbtn-gold flex-1 !py-1.5 text-xs">Confirm</button>
                     </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <div id="parent-modal" class="hidden fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4">
-        <div class="gp-modal max-w-lg w-full p-5 sm:p-6 space-y-4 max-h-[90vh] overflow-y-auto">
-            <div class="flex items-center justify-between">
-                <h3 class="font-display text-xl font-bold text-amber-300">👪 Parent Settings</h3>
-                <button type="button" onclick="closeModal('parent-modal')" class="gchip">✕ Close</button>
-            </div>
-            <div id="parent-gate" class="space-y-3">
-                <p id="parent-gate-title" class="text-sm font-bold text-white">Enter 4-digit parent PIN</p>
-                <input type="password" id="parent-pin" maxlength="4" inputmode="numeric" placeholder="4-digit PIN" class="ginput w-full text-center font-mono text-lg tracking-widest">
-                <input type="password" id="parent-pin-confirm" maxlength="4" inputmode="numeric" placeholder="Confirm 4-digit PIN" class="hidden ginput w-full text-center font-mono text-lg tracking-widest">
-                <p id="parent-gate-msg" class="text-xs text-amber-200"></p>
-                <div class="flex gap-2">
-                    <button type="button" onclick="submitParentPin()" class="gbtn gbtn-green flex-1">🔓 Unlock</button>
-                    <button type="button" onclick="forgetParentPin()" class="gbtn gbtn-slate text-xs">Reset PIN</button>
-                </div>
-            </div>
-            <div id="parent-panel" class="hidden space-y-3">
-                <div class="gp-section space-y-2">
-                    <div class="gp-label">Curriculum Track</div>
-                    <div class="grid grid-cols-2 gap-2">
-                        <button type="button" id="parent-track-all" onclick="setCurriculumTrack('all')" class="gchip is-selected">✝️ Public + Catholic</button>
-                        <button type="button" id="parent-track-public" onclick="setCurriculumTrack('public')" class="gchip">🍁 Public Only</button>
-                        <button type="button" id="parent-track-catholic" onclick="setCurriculumTrack('catholic')" class="gchip col-span-2">🕊️ Faith &amp; Family Life Only</button>
-                    </div>
-                </div>
-                <div class="gp-section flex items-center justify-between gap-2">
-                    <div>
-                        <div class="gp-label">Question Memory</div>
-                        <div id="question-history-count-lbl" class="text-xs text-slate-300">0 questions remembered</div>
-                    </div>
-                    <button type="button" id="reset-q-history-btn" onclick="resetQuestionHistoryFromParent()" class="gchip">🔄 Reset History</button>
-                </div>
-                <div class="gp-section flex items-center justify-between gap-2">
-                    <div>
-                        <div class="gp-label">Trail Journal</div>
-                        <div class="text-xs text-slate-300">Read what your child typed in quests</div>
-                    </div>
-                    <button type="button" id="open-journal-btn" onclick="openTrailJournal()" class="gchip">📓 Open</button>
-                </div>
-                <div class="gp-section flex items-center justify-between gap-2">
-                    <span class="text-xs font-bold text-slate-200">Realm 2+ Explorer Pass Gate</span>
-                    <button type="button" id="commercial-gate-toggle-btn" onclick="toggleCommercialGateSetting()" class="gchip">OFF (Unlocked)</button>
-                </div>
-                <div id="parent-player-list" class="space-y-2.5"></div>
-                <div class="gp-section text-[11px] text-slate-300 leading-relaxed">
-                    🔒 <strong>Privacy Guarantee:</strong> This game collects zero personal data, runs zero ads or analytics, and stores all progress, PINs, and Field Guide entries strictly in this browser's local storage. Two-device rooms exchange only turn positions, gems, and preset cheers directly between devices.
                 </div>
             </div>
         </div>
