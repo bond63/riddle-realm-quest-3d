@@ -2,7 +2,7 @@
 
 Newest first. Put work that is not on the live site yet under a heading called "Unreleased".
 
-## Unreleased
+## 2026-12-27
 
 ### Added
 - **Adaptive difficulty.** Questions get harder or easier in each subject, depending on how the child is doing. Parents can see the levels and turn it off.
