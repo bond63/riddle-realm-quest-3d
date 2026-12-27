@@ -24,7 +24,21 @@
     function plainColour(hex) { return setHexPlain.call(new THREE.Color(), hex); }
 
     const touch = typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
-    const lite = touch || (navigator.deviceMemory && navigator.deviceMemory <= 4) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2);
+    const CHOICE_KEY = "riddle_realm_quality", HIGH_KEY = "riddle_realm_runs_high";
+    function stored(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
+    // Where Auto begins. A touch screen says nothing about speed, and iPads do not report
+    // their memory, so unknown devices start at Balanced and the speed readings decide.
+    function firstLevel() {
+        const memory = navigator.deviceMemory || 0, cores = navigator.hardwareConcurrency || 0;
+        if ((memory && memory <= 4) || (cores && cores <= 2)) return 1;
+        const ranHigh = stored(HIGH_KEY);      // "1" it managed High last time, "0" it did not
+        if (ranHigh) return ranHigh === "1" ? 0 : 1;
+        if (memory >= 8) return 0;
+        return touch ? 1 : 0;
+    }
+    const savedChoice = { high: 0, balanced: 1, light: 4 }[stored(CHOICE_KEY)];
+    let level = savedChoice === undefined ? firstLevel() : savedChoice, loaded = false;
+    let lite = level > 0;              // true: build the realm with fewer plants
 
     const TEXTURES = {
         grassGround: "ground-grass.webp", redGround: "ground-red.webp", sandGround: "ground-sand.webp", snowGround: "ground-snow.webp",
@@ -52,11 +66,11 @@
         "Glacier Summit Expedition": { ground: "snowGround", tint: 0xffffff, grass: [0, 0xffffff], trees: { fir: 1 }, treeAmount: 0.45, frost: 0.75, rocks: 1.4, rock: 0xe6eefa, snow: 1, sky: "skyClear" }
     };
 
-    const kit = { ready: false, lite: lite, tex: {}, models: {}, looks: LOOKS, movers: [] };
+    const kit = { ready: false, lite: lite, choice: savedChoice === undefined ? "auto" : stored(CHOICE_KEY), tex: {}, models: {}, looks: LOOKS, movers: [] };
     const shared = new Set();          // textures kept in memory between realms
     const time = { value: 0 };         // drives the wind
     let geoCache = {}, matCache = {}, envCache = {};
-    let actors = [], seeThrough = [], followers = [], thinning = [];
+    let actors = [], seeThrough = [], followers = [], thinning = [], smallPlants = [];
 
     /* ---------- loading ---------- */
     // A test copy of the game can carry the files inside the page in NATURE_KIT_FILES
@@ -86,7 +100,7 @@
                 return new Promise(function (ok, fail) { loader.parse(buf, "", function (g) { kit.models[name] = g; keepTextures(g.scene); ok(); }, fail); });
             }));
         });
-        return Promise.all(jobs).then(function () { kit.ready = true; });
+        return Promise.all(jobs).then(function () { loaded = kit.ready = true; });
     };
     function keepTextures(root) {
         root.traverse(function (o) {
@@ -603,6 +617,7 @@
     };
 
     function plantEverything(scene, env, trail) {
+        const small = function (m) { if (m) smallPlants.push(m); };
         const amount = lite ? 0.42 : 1, len = (env.total - 1) * 2.35;
         const free = function (x, z, gap) {
             // Keep big plants away from the places the camera follows from
@@ -637,11 +652,11 @@
                 if (dry(x, z, y) && free(x, z, 3)) ferns.push({ x: x, y: y, z: z, r: rnd() * 6.28, s: between(0.8, 1.5) });
             }
             const gm = scatter(scene, treeParts("grass", 0)[1], plantMaterials("grass", look)[1], tufts, { receive: !lite });
-            if (gm) thinning.push(gm);
+            if (gm) { thinning.push(gm); small(gm); }
             blooms.forEach(function (list, k) {
-                scatter(scene, bloomShape(k), bloomMaterial(), list, { receive: false });
+                small(scatter(scene, bloomShape(k), bloomMaterial(), list, { receive: false }));
             });
-            scatter(scene, treeParts("fern", 0)[1], plantMaterials("fern", look)[1], ferns, { receive: false });
+            small(scatter(scene, treeParts("fern", 0)[1], plantMaterials("fern", look)[1], ferns, { receive: false }));
         }
         // Rocks big and small
         const rocks = rockGeos().map(function () { return []; });
@@ -675,7 +690,7 @@
                 const z = between(-56, 32), x = env.trailX(z) + (rnd() < 0.5 ? -1 : 1) * between(6, 20), y = env.heightAt(x, z);
                 if (dry(x, z, y) && free(x, z, 5.5)) bushes.push({ x: x, y: y - 0.05, z: z, r: rnd() * 6.28, s: between(0.8, 1.7) });
             }
-            scatter(scene, treeParts("bush", 0)[1], plantMaterials("bush", look)[1], bushes, { receive: false });
+            small(scatter(scene, treeParts("bush", 0)[1], plantMaterials("bush", look)[1], bushes, { receive: false }));
         }
         // Fallen logs and stumps
         if (look.trees.fir || look.trees.leaf) for (let i = 0; i < 7; i++) {
@@ -689,7 +704,7 @@
 
     /* ---------- putting a realm together ---------- */
     kit.setLook = function (theme) { look = LOOKS[theme.name] || LOOKS["Whispering Cedar Valley"]; kit.look = look; };
-    kit.reset = function () { actors = []; seeThrough = []; kit.movers = []; if (kit.clearLandmarkSurfaces) kit.clearLandmarkSurfaces(); followers = []; thinning = []; };
+    kit.reset = function () { actors = []; seeThrough = []; kit.movers = []; if (kit.clearLandmarkSurfaces) kit.clearLandmarkSurfaces(); followers = []; thinning = []; smallPlants = []; lite = kit.lite = level > 0; };
     kit.build = function (env) {
         seed = 1000 + (env.level || 1) * 77;
         env.scene.background = plainColour(env.theme.fog);
@@ -989,37 +1004,90 @@
         });
     };
 
-    /* If the device struggles, quietly turn the extras down a step at a time */
-    let frames = 0, spent = 0, step = 0;
-    function easeOff(renderer, sun) {
-        if (step >= 1) renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, step >= 3 ? 1 : 1.25));
-        const share = step >= 3 ? 0.25 : step >= 2 ? 0.5 : 1;
+    /* ---------- detail levels ----------
+       0 High, 1 Balanced, 2 Medium, 3 Low, 4 Light (no shadows),
+       5 Very light (real ground, no small plants), 6 Simple shapes.
+       On Auto, the game measures its speed and moves one level at a time, down or up.
+       sharp: picture sharpness. grass: share of the full amount of grass. */
+    const LEVELS = [
+        { name: "High", sharp: 2, grass: 1 },
+        { name: "Balanced", sharp: 1.5, grass: 0.42 },
+        { name: "Medium", sharp: 1.25, grass: 0.3 },
+        { name: "Low", sharp: 1, grass: 0.16 },
+        { name: "Light", sharp: 1, grass: 0.1, noShadow: true },
+        { name: "Very light", sharp: 0.8, grass: 0, noShadow: true, bare: true },
+        { name: "Simple shapes", sharp: 1, grass: 0, noShadow: true }
+    ];
+    const SIMPLE = 6, LIGHT = 4;
+    const CHOICES = { high: 0, balanced: 1, light: LIGHT };
+    const WINDOW = 2.5;                // seconds in one speed reading
+    // Three slow readings, because one short hiccup can spoil two in a row
+    const SLOW = 22, VERY_SLOW = 12, CANNOT_RUN = 8, FAST = 40;   // pictures a second
+    const SLOW_READINGS = 3, LONG_READINGS = 6, FAST_READINGS = 4;
+    let frames = 0, spent = 0, gaps = 0, settling = 4, slowRun = 0, fastRun = 0;
+    let lastFps = 0, climbWait = FAST_READINGS, sinceClimb = Infinity;
+
+    function applyLevel(renderer, sun) {
+        const L = LEVELS[level], built = lite ? LEVELS[1].grass : 1;
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, L.sharp));
         thinning.forEach(function (m) {
             if (m.userData.fullCount === undefined) m.userData.fullCount = m.count;
-            m.count = Math.floor(m.userData.fullCount * share);
+            m.count = Math.floor(m.userData.fullCount * Math.min(1, L.grass / built));
         });
-        if (step >= 4 && sun) sun.castShadow = false;
+        smallPlants.forEach(function (m) { m.visible = !L.bare; });
+        if (sun) sun.castShadow = !L.noShadow;
     }
-    // A new realm starts with whatever this device has already shown it needs
-    kit.keepPace = function (renderer, sun) { frames = spent = 0; if (step) easeOff(renderer, sun); };
-    // Returns true when even the lightest settings are too slow, so the game
-    // should go back to its simple shapes for the rest of this visit
+    function startReading(wait) { frames = spent = slowRun = fastRun = 0; settling = wait; }
+    function moveTo(next, renderer, sun) {
+        level = next;
+        // Remember whether this device manages High, so its next visit starts in the right place
+        try { localStorage.setItem(HIGH_KEY, level === 0 ? "1" : "0"); } catch (e) {}
+        applyLevel(renderer, sun);
+        startReading(1);
+    }
+
+    // Called after each realm is built. Building is slow, so those first seconds do not count
+    kit.keepPace = function (renderer, sun) { applyLevel(renderer, sun); startReading(4); };
+
+    // Returns true when even Very light cannot run, so the game should use its simple shapes
     kit.watchSpeed = function (dt, renderer, sun) {
-        if (!kit.ready || dt <= 0 || dt > 1.5 || document.hidden) return false;
+        if (!kit.ready || dt <= 0) return false;
+        if (document.hidden) { startReading(2); return false; }
+        // One long gap is a pause or another app. Several in a row are a very slow device
+        if (dt > 1.5) { gaps++; if (gaps < 4) { startReading(1); return false; } } else gaps = 0;
+        if (settling > 0 && gaps < 4) { settling -= dt; return false; }
         frames++; spent += dt;
-        if (spent < 2.5) return false;
-        const fps = frames / spent;
+        if (spent < WINDOW) return false;
+        const fps = lastFps = frames / spent;
+        sinceClimb += spent;
         frames = spent = 0;
-        if (step >= 4) {
-            if (fps >= 12) return false;
-            kit.ready = false;
-            return true;
+        if (kit.choice !== "auto") return false;
+
+        const limit = level < LIGHT ? SLOW : level === LIGHT ? VERY_SLOW : CANNOT_RUN;
+        slowRun = fps < limit ? slowRun + 1 : 0;
+        fastRun = fps > FAST ? fastRun + 1 : 0;
+        if (slowRun >= (level < LIGHT ? SLOW_READINGS : LONG_READINGS)) {
+            // Slow again soon after moving up: wait longer before the next try
+            if (sinceClimb < 30) climbWait = Math.min(64, climbWait * 2);
+            if (level + 1 === SIMPLE) { level = SIMPLE; kit.ready = false; renderer.setPixelRatio(1); return true; }
+            moveTo(level + 1, renderer, sun);
+        } else if (fastRun >= climbWait && level > 0) {
+            sinceClimb = 0;
+            moveTo(level - 1, renderer, sun);
         }
-        if (fps >= 27) return false;
-        step = Math.min(4, step + (fps < 12 ? 2 : 1));
-        easeOff(renderer, sun);
         return false;
     };
 
+    // The choice in the pause menu. The world has to be drawn again after this
+    kit.setChoice = function (choice) {
+        kit.choice = choice in CHOICES ? choice : "auto";
+        try { localStorage.setItem(CHOICE_KEY, kit.choice); } catch (e) {}
+        level = kit.choice === "auto" ? firstLevel() : CHOICES[kit.choice];
+        climbWait = FAST_READINGS; sinceClimb = Infinity; lastFps = 0;
+        kit.ready = loaded;
+    };
+    kit.status = function () {
+        return { choice: kit.choice, level: kit.ready ? level : SIMPLE, name: LEVELS[kit.ready ? level : SIMPLE].name, fps: Math.round(lastFps), loaded: loaded };
+    };
     window.NatureKit = kit;
 })();

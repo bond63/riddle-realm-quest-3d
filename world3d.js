@@ -1532,6 +1532,13 @@
         setStepMarkers(markers);
     }
 
+    // The picture-detail choice from the pause menu: auto, high, balanced or light
+    function setWorldQuality(choice) {
+        if (!kit) return;
+        kit.setChoice(choice);
+        redrawWorld();
+    }
+
     function rebuildWildernessWorld() {
         if (!scene) return;
         disposeSceneResources();
@@ -2310,7 +2317,10 @@
             const ground = terrainHeight(camera.position.x, camera.position.z) + 1.3;
             if (camera.position.y < ground) camera.position.y = ground;
             if (activePlayer) kit.tick(dt, nowSec, camera, getPlayerTargetWorldPos(activePlayer, 0, 1));
-            if (kit.watchSpeed(realDt, renderer, sunLight)) { redrawWorld(); return; }
+            // The blurred pause menu is slow to draw, so it must not count against the device
+            const menu = document.getElementById("pause-modal");
+            const menuOpen = Boolean(menu && !menu.classList.contains("hidden"));
+            if (!menuOpen && kit.watchSpeed(realDt, renderer, sunLight)) { redrawWorld(); return; }
         }
         renderer.render(scene, camera);
     }
@@ -2510,6 +2520,7 @@
     window.rebuildExplorerPawns = rebuildExplorerPawns;
     window.setStepMarkers = setStepMarkers;
     window.setGoalParts = setGoalParts;
+    window.setWorldQuality = setWorldQuality;
     window.drawExplorerScene = drawExplorerScene;
     window.celebrateAtPlayer = celebrateAtPlayer;
     window.spawnBurst = spawnBurst;

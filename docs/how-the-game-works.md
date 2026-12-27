@@ -57,8 +57,14 @@ If a Gem Run ticket and a Trail Quest fall on the same question, the quest waits
 
 ## How the world is drawn
 - The game starts with simple shapes, then swaps in the detailed world once its files arrive. If they never arrive, the simple shapes stay.
-- The game checks its own speed. Below 27 pictures a second it lowers the detail in steps. If the lowest step is still under 12, it returns to simple shapes for that visit.
-- Phones and tablets start with less grass and smaller shadows than computers.
+- There are 7 levels of detail: High, Balanced, Medium, Low, Light, Very light and Simple shapes. They are in the `LEVELS` table in `nature-kit.js`.
+- **Auto** measures the speed every 2.5 seconds and moves one level at a time. The first seconds after a realm is built do not count, and neither does time in the pause menu.
+  - Down: three readings in a row under 22 pictures a second. Light becomes Very light only after about 15 seconds under 12.
+  - Up: about 10 seconds above 40. If that turns out too fast for the device, the next try waits longer.
+  - Simple shapes appear only after about 15 more seconds under 8 at Very light.
+- Computers start at High. Phones, tablets and devices with little memory start at Balanced. Touch devices that report 8 GB of memory start at High. After the first visit, Auto remembers whether the device managed High and starts at High or Balanced to match.
+- When a realm was built at Balanced, moving up to High adds the extra plants from the next realm on.
+- The pause menu shows the level and speed. It can also hold the game at High, Balanced or Light. Auto then stays off until it is chosen again.
 - Each realm's ground, trees and colours are in the `LOOKS` table in `nature-kit.js`.
 - The detailed world needs a web address. Opening `index.html` straight from a folder shows the simple shapes.
 

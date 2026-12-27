@@ -2,6 +2,17 @@
 
 Newest first. Put work that is not on the live site yet under a heading called "Unreleased".
 
+## Unreleased
+
+### Added
+- **Picture Detail** in the pause menu: Auto, High, Balanced or Light. It shows the level and speed this device is getting.
+- A "Very light" level that keeps the real ground and trees but drops the small plants and shadows.
+
+### Changed
+- On Auto, the detail moves one level at a time, only after several slow readings in a row, and climbs back when the device speeds up. One short hiccup changes nothing.
+- The simple shapes appear only when a device cannot run even the Very light level.
+- Fast tablets and phones can now reach full detail.
+
 ## 2026-12-27 (second tries and fairer rewards)
 
 ### Changed

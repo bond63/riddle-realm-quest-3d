@@ -3737,6 +3737,25 @@
         window.location.reload();
     }
 
+    // Shows which picture detail this device is getting, and how fast it runs
+    let qualityTimer = null;
+    function showQuality() {
+        const modal = document.getElementById("pause-modal");
+        if (!modal || modal.classList.contains("hidden") || !window.NatureKit || !window.NatureKit.status) { clearInterval(qualityTimer); return; }
+        const s = window.NatureKit.status();
+        ["auto", "high", "balanced", "light"].forEach(function (c) {
+            const btn = document.getElementById("quality-" + c);
+            if (btn) btn.classList.toggle("is-selected", c === s.choice);
+        });
+        const line = document.getElementById("quality-now");
+        if (line) line.textContent = !s.loaded ? "Now showing: Simple shapes. The detailed world has not loaded."
+            : "Now showing: " + s.name + " (level " + (7 - s.level) + " of 7) · " + (s.fps ? s.fps + " pictures a second" : "close this menu and play a little to measure the speed");
+    }
+    function chooseQuality(choice) {
+        if (typeof window.setWorldQuality === "function") window.setWorldQuality(choice);
+        showQuality();
+    }
+
     function openPauseModal() {
         const list = document.getElementById("pause-grade-list");
         if (list) {
@@ -3753,6 +3772,9 @@
         }
         const m = document.getElementById("pause-modal");
         if (m) m.classList.remove("hidden");
+        clearInterval(qualityTimer);
+        qualityTimer = setInterval(showQuality, 1000);
+        showQuality();
     }
 
     function openFieldGuide() {
@@ -3980,6 +4002,7 @@
     window.confirmRestartFromPause = confirmRestartFromPause;
     window.openPauseModal = openPauseModal;
     window.saveAndExit = saveAndExit;
+    window.chooseQuality = chooseQuality;
     window.openTrailMenu = openTrailMenu;
     window.chooseRoll = chooseRoll;
     window.openRealmGoal = openRealmGoal;

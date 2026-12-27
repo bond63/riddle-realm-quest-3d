@@ -1251,7 +1251,7 @@
     </div>
 
     <div id="pause-modal" class="hidden fixed inset-0 z-50 bg-slate-950/88 backdrop-blur-md flex items-center justify-center p-4">
-        <div class="gp-modal max-w-md w-full p-5 sm:p-6 space-y-4">
+        <div class="gp-modal max-w-md w-full p-5 sm:p-6 space-y-4 max-h-[92vh] overflow-y-auto">
             <div class="flex items-center justify-between">
                 <h3 class="font-display text-xl font-bold text-amber-300">⏸️ Expedition Paused</h3>
                 <button type="button" onclick="closeModal('pause-modal')" class="gchip">✕ Resume</button>
@@ -1268,6 +1268,16 @@
                     <div class="flex justify-between text-xs font-bold text-slate-300 mb-1"><span>Volume</span><span id="volume-pct-label">80%</span></div>
                     <input type="range" id="volume-slider" min="0" max="100" value="80" oninput="setMasterVolume(this.value)" class="w-full accent-amber-400">
                 </div>
+            </div>
+            <div class="gp-section space-y-2.5">
+                <div class="gp-label">Picture Detail</div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                    <button type="button" id="quality-auto" onclick="chooseQuality('auto')" class="gchip">✨ Auto</button>
+                    <button type="button" id="quality-high" onclick="chooseQuality('high')" class="gchip">High</button>
+                    <button type="button" id="quality-balanced" onclick="chooseQuality('balanced')" class="gchip">Balanced</button>
+                    <button type="button" id="quality-light" onclick="chooseQuality('light')" class="gchip">Light</button>
+                </div>
+                <p id="quality-now" class="text-xs text-slate-300"></p>
             </div>
             <div class="space-y-2">
                 <button type="button" onclick="closeModal('pause-modal')" class="gbtn gbtn-green w-full">▶️ Resume Trail</button>
